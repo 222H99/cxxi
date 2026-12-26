@@ -225,9 +225,10 @@ img{display:block}
   font-size:17px;font-weight:600;letter-spacing:.2px;line-height:1.2;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.nav-status{font-size:11.5px;color:var(--ink-2,#6C7480);line-height:1.25;margin:2px auto 0;text-align:center;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-skin="night"] .nav-status{color:#A9B0BB}
+.nav-status{font-size:12px;font-weight:500;color:#5A636F;line-height:1.3;margin:2px auto 0;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:1 !important;text-shadow:0 0 1px rgba(255,255,255,.5)}
+[data-skin="night"] .nav-status{color:#B3BAC5;text-shadow:none}
+/* 状态行不吃「全局文字颜色」，否则用户把字色调浅就整行看不见 */
 .nav-status.typing{color:var(--accent)}
 .nav-status .dots::after{content:'';animation:dots 1.2s steps(4,end) infinite}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:'...'}}
@@ -335,6 +336,16 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
 .quote-bar .qbody b{font-weight:500;color:#333}
 
 /* ============ 输入栏 ============ */
+.chatdetail .inputbar, #vChat .inputbar{
+  background: rgba(255,255,255,.58) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border-top: .5px solid rgba(255,255,255,.65);
+}
+[data-skin="night"] .chatdetail .inputbar, [data-skin="night"] #vChat .inputbar{
+  background: rgba(26,26,30,.58) !important;
+  border-top-color: rgba(255,255,255,.10);
+}
 .inputbar{
   flex:0 0 auto;background:var(--bar-bg);border-top:.5px solid var(--line);
   padding:8px 10px calc(8px + var(--safe-b));
@@ -508,6 +519,17 @@ body,html{-webkit-tap-highlight-color:transparent}
 .row .chev{color:#c4c4c4;display:flex}
 .row.tap:active{background:#F7F7F7}
 
+.bub-prev{margin:8px 12px 4px;padding:12px 10px;border-radius:16px;background:rgba(255,255,255,.45);
+  border:.5px solid rgba(255,255,255,.75);box-shadow:0 1px 3px rgba(40,44,54,.05);display:flex;flex-direction:column;gap:9px}
+[data-skin="night"] .bub-prev{background:rgba(44,44,50,.55);border-color:rgba(255,255,255,.10)}
+.bp-row{display:flex;gap:8px;align-items:flex-start}
+.bp-row.me{justify-content:flex-end}
+.bp-ava{width:var(--ava-size,40px);height:var(--ava-size,40px);flex:0 0 auto;border-radius:12px;
+  background:linear-gradient(135deg,rgba(160,166,178,.9),rgba(120,127,140,.9))}
+.bp-ava.me{background:linear-gradient(135deg,rgba(120,127,140,.9),rgba(86,93,106,.9))}
+.bp-b{max-width:220px;font-size:var(--chat-font,16px);line-height:1.42;padding:9px 13px;border-radius:16px;
+  background:var(--ta-bubble,#fff);color:var(--ta-ink,#111);word-break:break-word}
+.bp-b.me{background:var(--my-bubble,#DDE1E6);color:var(--my-ink,#111)}
 .stepper{display:flex;align-items:center;gap:0;border:.5px solid #e2e2e2;border-radius:7px;overflow:hidden}
 .stepper button{width:34px;height:30px;display:flex;align-items:center;justify-content:center;color:#333;font-size:18px;background:#fff}
 .stepper button:active{background:#F2F2F2}
@@ -790,7 +812,6 @@ body[data-ink-on] .list-note,
 body[data-ink-on] .meta,
 body[data-ink-on] .r-sub,
 body[data-ink-on] .ci-time,
-body[data-ink-on] .nav-status,
 body[data-ink-on] .mb-rtime,
 body[data-ink-on] .sr-time,
 body[data-ink-on] .note,
@@ -800,7 +821,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 /* ===== 夜间模式整体适配 ===== */
 [data-skin="night"] .chatdetail{background-image:none}
 [data-skin="night"] .nav-name{color:#F2F2F2}
-[data-skin="night"] .nav-status{color:#98A0AC}
+[data-skin="night"] .nav-status{color:#B3BAC5}
 [data-skin="night"] .icon-btn{color:#EDEDED}
 [data-skin="night"] .icon-btn:active{background:rgba(255,255,255,.10)}
 [data-skin="night"] .searchbar{
@@ -952,7 +973,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .ig-head{padding:18px 16px 12px;background:transparent;border:0;border-bottom:.5px solid rgba(0,0,0,.055);border-radius:0;box-shadow:none;backdrop-filter:none}
 .ig-top{display:flex;gap:14px;align-items:flex-start}
 .ig-ava-wrap{position:relative;flex:0 0 auto;margin-top:26px}
-.ig-bubble{position:absolute;left:0;top:-9px;transform:translateY(-100%);max-width:132px;background:rgba(255,255,255,.95);border:.5px solid rgba(0,0,0,.06);color:#4E525A;font-size:11px;line-height:1.35;padding:5px 10px;border-radius:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(30,34,44,.07)}
+.ig-bubble{position:absolute;left:0;top:-9px;transform:translateY(-100%);max-width:132px;background:rgba(255,255,255,.95);border:.5px solid rgba(0,0,0,.06);color:#4A4F58;font-size:12px;line-height:1.4;padding:6px 11px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(30,34,44,.07)}
 .ig-bubble::after{content:'';position:absolute;left:15px;bottom:-4.5px;width:9px;height:9px;background:inherit;border-right:.5px solid rgba(0,0,0,.06);border-bottom:.5px solid rgba(0,0,0,.06);transform:rotate(45deg);border-radius:0 0 2px 0}
 .ig-ava{width:84px;height:84px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff;font-weight:600;box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 0 4px rgba(0,0,0,.05)}
 .ig-ava img{width:100%;height:100%;object-fit:cover}
@@ -983,7 +1004,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .ig-hl-c.has{border:1.5px solid rgba(255,255,255,.9);background:linear-gradient(135deg,rgba(214,228,246,.9),rgba(246,222,230,.9));color:#7B8CA6}
 .ig-hl-av{width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#fff;margin:0 auto;box-shadow:0 2px 8px rgba(30,34,44,.06)}
 .ig-hl-av img{width:100%;height:100%;object-fit:cover}
-.ig-ctb{position:absolute;left:50%;transform:translateX(-50%);top:-22px;max-width:96px;background:rgba(255,255,255,.96);border:.5px solid rgba(0,0,0,.06);border-radius:9px;font-size:9.5px;line-height:1.3;color:#5A5F68;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 7px rgba(30,34,44,.07)}
+.ig-ctb{position:absolute;left:50%;transform:translateX(-50%);top:-22px;max-width:96px;background:rgba(255,255,255,.96);border:.5px solid rgba(0,0,0,.06);border-radius:10px;font-size:11px;line-height:1.35;color:#4E545E;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 7px rgba(30,34,44,.07)}
 .ig-ctb::after{content:'';position:absolute;left:50%;margin-left:-3px;bottom:-3.5px;width:7px;height:7px;background:inherit;border-right:.5px solid rgba(0,0,0,.06);border-bottom:.5px solid rgba(0,0,0,.06);transform:rotate(45deg);border-radius:0 0 1px 0}
 .ig-hl-l{display:block;font-size:10.5px;color:#4E525A;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ig-hl-v{flex:0 0 1px;align-self:stretch;margin:0 2px;background:rgba(120,126,138,.2);border-radius:1px}
@@ -1634,8 +1655,9 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
   font-size: 17px; font-weight: 600; letter-spacing: .2px;
 }
 .page > .nav .nav-status, #pageUser > .nav .nav-status, #vChat > .nav .nav-status{
-  font-size: 11.5px; margin-top: 2px;
+  font-size: 12px; margin-top: 2px; font-weight: 500;
 }
+.page > .nav, #pageUser > .nav, #vChat > .nav, .chatdetail > .nav{min-height: 52px}
 [data-skin="night"] .page > .nav, [data-skin="night"] #pageUser > .nav,
 [data-skin="night"] #vChat > .nav, [data-skin="night"] .chatdetail > .nav,
 [data-skin="night"] .nav{
@@ -2492,7 +2514,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v64';
+const APP_VER = 'v65';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2820,10 +2842,8 @@ function applySkin() {
   };
   ['#tabChat', '#tabContacts', '#tabDiscover', '#tabMe'].forEach(function (sel) { paintBg(document.querySelector(sel)); });
   Array.prototype.forEach.call(document.querySelectorAll('.page'), paintBg);
-  const m = $('#msgs');
-  const u = k.bgAsset ? ASSET_URLS.get(k.bgAsset) : null;
-  if (u) { m.style.backgroundImage = 'url(' + u + ')'; m.style.backgroundSize = 'cover'; m.style.backgroundPosition = 'center'; }
-  else { m.style.backgroundImage = 'none'; }
+  /* 聊天背景交给 applyChatBg：换气泡色 / 字号时不会把会话背景冲掉 */
+  try { if (typeof applyChatBg === 'function') applyChatBg(); } catch (e) { }
 }
 
 function renderNav() {
@@ -5093,6 +5113,10 @@ function renderSkinPage() {
       '<div class="row"><div class="label">头像大小<small>28 – 56，聊天气泡旁的头像</small></div>' +
       '<div class="stepper"><button id="avaMinus">−</button><div class="num" id="avaNum">' + avaN + '</div><button id="avaPlus">+</button></div></div>' +
     '</div>' +
+    '<div class="bub-prev">' +
+      '<div class="bp-row"><div class="bp-ava ta"></div><div class="bp-b ta">这样大小还合适吗？</div></div>' +
+      '<div class="bp-row me"><div class="bp-b me">刚好，就这样 👌</div><div class="bp-ava me"></div></div>' +
+    '</div>' +
     '<div class="sec-title">页面背景（四个页面统一）</div>' +
     '<div class="sec">' + tabBgRow('背景（桌面 / 通讯录 / 发现 / 我 共用）', 'chat', k) + '</div>' +
     '<div class="sec-title">聊天背景图</div>' +
@@ -6697,7 +6721,9 @@ function applyChatBg() {
   const box = $('#msgs');
   if (!box) return;
   const c = currentChat();
-  const url = c && c.bgAsset ? ASSET_URLS.get(c.bgAsset) : '';
+  /* 会话自己的背景优先；没单独设就用「皮肤里那张聊天背景图」兜底，两边都不丢 */
+  const skinBg = (S.settings.skin && S.settings.skin.bgAsset) ? ASSET_URLS.get(S.settings.skin.bgAsset) : '';
+  const url = (c && c.bgAsset ? ASSET_URLS.get(c.bgAsset) : '') || skinBg || '';
   if (url) {
     box.style.backgroundImage = 'url("' + url + '")';
     box.style.backgroundSize = 'cover';
