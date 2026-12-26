@@ -1323,13 +1323,15 @@ body{
 
 /* ===== 红包 / 问卷 / 通话气泡 ===== */
 .xcard{width:218px;border-radius:11px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08);text-align:left}
-.xcard.red{background:linear-gradient(142deg,#F76A5A 0%,#EC4B3C 52%,#DE3A2B 100%);color:#fff}
+.xcard.red{background:var(--accent, #8A8F98);color:#fff;box-shadow:inset 0 -34px 54px rgba(0,0,0,.16)}
+body[data-redbox="classic"] .xcard.red{background:linear-gradient(142deg,#F76A5A 0%,#EC4B3C 52%,#DE3A2B 100%);box-shadow:none}
 .xcard .xh{display:flex;align-items:center;gap:10px;padding:13px 13px 10px}
 .xcard .xh .xi{width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;color:#6E747D}
 .xcard .xt{font-size:14px;font-weight:600;line-height:1.35}
 .xcard .xs{font-size:11px;opacity:.85;margin-top:2px}
 .xcard .xf{padding:8px 13px;background:rgba(255,255,255,.22);font-size:11px}
-[data-skin="night"] .xcard.red{background:linear-gradient(142deg,#C04234 0%,#A02F24 58%,#7E241B 100%);color:#FBEDEA}
+body[data-redbox="classic"][data-skin="night"] .xcard.red{background:linear-gradient(142deg,#C04234 0%,#A02F24 58%,#7E241B 100%);color:#FBEDEA}
+[data-skin="night"] .xcard.red{color:#fff;box-shadow:inset 0 0 0 320px rgba(0,0,0,.42),inset 0 -34px 54px rgba(0,0,0,.3)}
 [data-skin="night"] .xcard.plain{background:rgba(58,58,64,.96);color:#EDEDED}
 [data-skin="night"] .xcard.plain .xt{color:#F0F0F2}
 [data-skin="night"] .xcard.plain .xf{background:rgba(255,255,255,.07);color:#A9B1BD}
@@ -2604,7 +2606,7 @@ const DEFAULT_SETTINGS = {
   taName: 'TA', taStatus: '在线，随时找我', taAvatar: null,
   autoReply: true, replyCount: 1, fastestSec: 3, slowestSec: 120, slowestMin: 2, replyGroup: 'all',
   patRate: 5, joinRate: 5, joinCount: 2,
-  stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5,
+  stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5, redClassic: false,
   surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
   chatRad: 6, chatFont: 16, bubbleShape: 'round', bubbleCss: '', beautyPresets: [],
   myPats: ['拍了拍{ta}', '拍了拍{ta}的小脑袋', '拍了拍{ta}的肩膀', '拍了拍{ta}并说了句想你', '拍了拍{ta}说该睡觉了'],
@@ -2683,6 +2685,7 @@ function applySkin() {
   r.style.setProperty('--bar-bg', k.navBg || '#FFFFFF');
   r.dataset.icons = k.iconStyle || 'standard';
   r.dataset.skin = k.preset || 'wechat';
+  document.body.dataset.redbox = S.settings.redClassic ? 'classic' : 'theme';
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
@@ -2771,7 +2774,7 @@ function msgNode(m) {
     inner = '<div class="xcard red" data-act="red">' +
       '<div class="xh"><div class="xi">' + svg('red', 'sm') + '</div><div style="min-width:0">' +
       '<div class="xt">' + (m.opened ? '已领取' : '恭喜发财，大吉大利') + '</div>' +
-      '<div class="xs">' + (m.side === 'me' ? '微信红包' : '来自 ' + esc(s.taName || 'TA')) + '</div></div></div>' +
+      '<div class="xs">' + (m.side === 'me' ? '我发出的红包' : '来自 ' + esc(chatRemark(qc) || s.taName || 'TA')) + '</div></div></div>' +
       '<div class="xf">' + (m.opened ? '已存入零钱' : '¥' + Number(m.amount || 0).toFixed(2)) + '</div></div>';
   } else if (m.kind === 'survey') {
     const qs = m.qs || [];
@@ -5110,7 +5113,7 @@ const BUILTIN_STYLES = [
 const BUB_SHAPES = [
   { k: 'round', n: '圆角', d: '16px 大圆角 + 小尖角' },
   { k: 'big', n: '大圆角', d: '像 iMessage，没尖角' },
-  { k: 'wechat', n: '微信', d: '6px 小圆角' },
+  { k: 'wechat', n: '小圆角', d: '6px 小圆角' },
   { k: 'sharp', n: '方角', d: '3px 直角块' }
 ];
 function shapeName() {
@@ -5216,6 +5219,8 @@ function renderReplyPage() {
     '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inStk" value="' + (s.stickerRate == null ? 5 : s.stickerRate) + '"><span>%</span></div></div>' +
     '<div class="row"><div class="label">发红包概率<small>对方回你时顺手发一个红包</small></div>' +
     '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inRed" value="' + (s.redRate == null ? 5 : s.redRate) + '"><span>%</span></div></div>' +
+    '<div class="row"><div class="label">红包用经典红色<small>关掉就跟着主题色走</small></div>' +
+    '<div class="stepper"><button id="rbTog">' + (s.redClassic ? '开' : '关') + '</button></div></div>' +
     '<div class="row"><div class="label">发问卷概率<small>对方回你时从他的题库里抽一份来问你</small></div>' +
     '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inSur" value="' + (s.surveyRate == null ? 5 : s.surveyRate) + '"><span>%</span></div></div>' +
     '<div class="row"><div class="label">问卷每次随机抽题<small>0 = 整份发出去；问卷自己设了数就按问卷的</small></div>' +
@@ -5330,6 +5335,11 @@ function renderReplyPage() {
     const el = $(sel); if (!el) return;
     el.onchange = async e => { S.settings[key] = clamp(parseInt(e.target.value, 10) || 0, 0, 100); await persistSettings(); refresh(); };
   });
+  if ($('#rbTog')) $('#rbTog').onclick = async () => {
+    S.settings.redClassic = !S.settings.redClassic;
+    await persistSettings(); applySkin(); refresh();
+    toast(S.settings.redClassic ? '红包改成经典红色' : '红包跟随主题色');
+  };
   if ($('#inSvPick')) $('#inSvPick').addEventListener('input', async e => {
     S.settings.surveyPick = clamp(parseInt(e.target.value, 10) || 0, 0, 30);
     await persistSettings();
