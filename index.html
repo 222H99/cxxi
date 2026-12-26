@@ -10,8 +10,6 @@
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#FFFFFF">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
@@ -55,10 +53,6 @@ img{display:block}
 .app{
   position:relative;width:100%;max-width:480px;height:100%;
   background:var(--bg);overflow:hidden;display:flex;flex-direction:column;
-}
-/* 顶部一段纯白：iOS 状态栏那条是系统画的白条，页面顶部也白，两者就接成一块 */
-html:not([data-skin="night"]) .app{
-  background:linear-gradient(180deg,#FFFFFF 0px,#FFFFFF 96px,rgba(255,255,255,0) 320px),var(--bg);
 }
 @media (min-width:620px){
   body{background:linear-gradient(160deg,#e8e8ea,#d9dade);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -2549,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v76';
+const APP_VER = 'v77';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2577,31 +2571,6 @@ function isLockedNow() {
     if (el.style.display === 'none' || el.style.display === '') return false;
     return !el.classList.contains('hide');
   } catch (e) { return false; }
-}
-/* 状态栏（电量/时间那条）的颜色 = 当前页面顶部的实际底色，
-   这样它和透明玻璃顶栏看起来是同一块，而不是一条独立的纯白 */
-function rgbToHex(c) {
-  const str = String(c || '');
-  if (!str || str === 'transparent') return '';
-  const m = str.match(/rgba?\(([^)]+)\)/);
-  if (!m) return '';
-  const p = m[1].split(/[,\s\/]+/).filter(Boolean);
-  if (p.length >= 4 && Number(p[3]) < 0.05) return '';   /* 全透明就交给背景色兜底 */
-  const h = function (v) { return ('0' + parseInt(v, 10).toString(16)).slice(-2); };
-  return '#' + h(p[0]) + h(p[1]) + h(p[2]);
-}
-function syncThemeColor() {
-  /* 页面顶部现在是纯白（见 .app 的渐变），状态栏那条系统画的白条正好接成一块；
-     夜间跟随预设变深。iOS 只在启动时读一次，所以静态 meta 也写了同样的值。 */
-  try {
-    const night = S.settings.skin.preset === 'night';
-    const color = night ? '#141416' : '#FFFFFF';
-    document.querySelectorAll('meta[name=theme-color]').forEach(function (m) {
-      const media = m.getAttribute('media') || '';
-      if (media.indexOf('dark') >= 0) m.setAttribute('content', night ? color : '#141416');
-      else m.setAttribute('content', color);
-    });
-  } catch (e) { }
 }
 function toast(msg, ms = 1600) {
   if (isLockedNow()) return;            /* 还没输密码：里面的提示不要冒出来 */
@@ -2886,7 +2855,8 @@ function applySkin() {
   if (k.ink) r.style.setProperty('--ink', k.ink);
   if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
-  try { syncThemeColor(); } catch (e) { }
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
   const uni = tb.chat || {};
@@ -6426,7 +6396,6 @@ function switchTab(id) {
   else renderMe();
   const nv = document.querySelector('.tabview.active');
   memRestore('tab:' + id, nv ? (nv.querySelector('.tv-body') || nv) : null);
-  try { setTimeout(syncThemeColor, 40); } catch (e) { }   /* 状态栏底色跟着这个页走 */
 }
 function listTime(ts) {
   const d = new Date(ts), n = new Date();
@@ -6913,7 +6882,6 @@ function applyChatBg() {
     box.style.backgroundPosition = '';
     box.classList.remove('hasbg');
   }
-  try { setTimeout(syncThemeColor, 30); } catch (e) { }
 }
 async function addMemberToGroup() {
   const c = currentChat();
@@ -10537,13 +10505,6 @@ async function init() {
     startFeedScheduler();
     autoVersionCheck();
     try { scheduleDayCardRotate(); } catch (e) { }
-    /* 聊天页进出、皮肤切换时，状态栏那条底色跟着重算 */
-    try {
-      const vc = document.getElementById('vChat');
-      if (vc && window.MutationObserver) new MutationObserver(function () { try { syncThemeColor(); } catch (e) { } }).observe(vc, { attributes: true, attributeFilter: ['class', 'style'] });
-      if (window.MutationObserver) new MutationObserver(function () { setTimeout(function () { try { syncThemeColor(); } catch (e) { } }, 30); }).observe(document.body, { attributes: true, attributeFilter: ['data-skin', 'data-ink-on', 'class'] });
-    } catch (e) { }
-    setTimeout(function () { try { syncThemeColor(); } catch (e) { } }, 300);
     try { await callRestore(); } catch (e) { }
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && Call.on) { try { paintCall(); } catch (e) { } }
