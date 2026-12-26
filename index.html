@@ -9,10 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#F2F2F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>cxxi</title>
 <style>
@@ -210,7 +210,7 @@ img{display:block}
 .chatdetail.show{transform:none}
 .nav{
   flex:0 0 auto;background:var(--nav-bg);
-  padding-top:var(--safe-t);
+  padding-top:env(safe-area-inset-top,0px);
   border-bottom:.5px solid var(--line);
   display:flex;align-items:center;gap:8px;
   padding-left:10px;padding-right:6px;
@@ -657,7 +657,7 @@ body.booted .tv-body{opacity:1;transition:opacity .18s ease}
 
 /* ============ 四个页面：顶栏 / 底栏透明磨砂 ============ */
 .tabview > .nav{
-  background:transparent;
+  background:rgba(255,255,255,.92) !important;
   backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
   border-bottom:.5px solid rgba(0,0,0,.06);
 }
@@ -667,7 +667,7 @@ body.booted .tv-body{opacity:1;transition:opacity .18s ease}
   border-top:.5px solid rgba(0,0,0,.06);
 }
 [data-skin="night"] .tabview > .nav,[data-skin="night"] .tabbar{
-  background:transparent;border-color:rgba(255,255,255,.10);
+  background:rgba(18,18,20,.92) !important;border-color:rgba(255,255,255,.10) !important;
 }
 [data-skin="night"] .tabview,[data-skin="night"] .tabview > .nav .nav-name{color:#F2F2F2}
 [data-skin="night"] .tabbar .tab{color:#9aa0aa}
@@ -700,7 +700,7 @@ body{
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
 }
 /* 顶栏 / 底栏 / 输入栏：完全透明，只留磨砂 */
-.nav,.page .nav,.tabview > .nav,.chatdetail .nav,.inputbar,.page-foot,.panel{
+.nav,.page .nav,.chatdetail .nav,.inputbar,.page-foot,.panel{
   background:transparent !important;
   backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
   border-color:rgba(0,0,0,.06) !important;
@@ -945,7 +945,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 [data-skin="night"] .sv-qm button{color:#B9C0CB}
 
 /* ===== 新消息横幅 ===== */
-#msgBanner{position:fixed;left:10px;right:10px;top:calc(var(--safe-t) + 8px);z-index:140;transform:translateY(-160%);transition:transform .34s cubic-bezier(.22,.9,.24,1);pointer-events:none}
+#msgBanner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:140;transform:translateY(-160%);transition:transform .34s cubic-bezier(.22,.9,.24,1);pointer-events:none}
 #msgBanner.show{transform:translateY(0);pointer-events:auto}
 #msgBanner .mb{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;background:rgba(255,255,255,.94);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 28px rgba(0,0,0,.16);border:.5px solid rgba(255,255,255,.8)}
 #msgBanner .mb-ava{width:34px;height:34px;border-radius:9px;background:#D8DADF center/cover no-repeat;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:14px;color:#6b7078;font-weight:600}
@@ -1846,19 +1846,6 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
   padding:12px;font-size:13px;line-height:1.7;outline:none;color:var(--text);resize:none;box-sizing:border-box;font-family:inherit}
 [data-skin="night"] #miText{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#eee}
 </style>
-<script>
-/* 状态栏透明后内容会铺到状态栏下，这里保证 --safe-t 有值，顶栏玻璃刚好盖住那条 */
-(function(){
-  try{
-    var d=document.createElement('div');
-    d.style.cssText='position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);opacity:0;pointer-events:none';
-    document.documentElement.appendChild(d);
-    var h=d.getBoundingClientRect().height; d.remove();
-    var sa=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode:standalone)').matches);
-    if(h<8&&sa) document.documentElement.style.setProperty('--safe-t','47px');
-  }catch(e){}
-})();
-</script>
 
 <style>
 /* ===== iPhone 密码锁屏（黑白 + 液态玻璃） ===== */
@@ -1868,7 +1855,7 @@ body[data-locked="1"] .ph-splash,body[data-locked="1"] #msgBanner,
 body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidden !important}
 .lock{position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;
  visibility:hidden;
- padding:calc(30px + var(--safe-t)) 22px calc(24px + env(safe-area-inset-bottom));
+ padding:calc(30px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
  background:#fff;color:#000;overflow:hidden;
  font-family:var(--app-font,-apple-system,BlinkMacSystemFont,"SF Pro Text",ui-sans-serif,system-ui,"PingFang SC",sans-serif);
  -webkit-user-select:none;user-select:none;transition:opacity .34s ease,transform .34s ease}
@@ -2557,7 +2544,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v84';
+const APP_VER = 'v85';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2849,7 +2836,7 @@ function syncThemeColor(){
   const m = document.querySelector('meta[name=theme-color]');
   if (!m) return;
   const night = document.documentElement.dataset.skin === 'night';
-  const c = night ? '#141416' : '#F2F2F2';
+  const c = night ? '#141416' : '#FFFFFF';
   m.removeAttribute('media');
   m.setAttribute('content', c);
   const m2 = document.querySelectorAll('meta[name=theme-color]');
