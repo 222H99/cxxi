@@ -724,10 +724,10 @@ body{
 }
 .list-sec>.cell{background:transparent;border-bottom:.5px solid rgba(0,0,0,.045)}
 .list-sec>.cell:last-child{border-bottom:0}
-.sheet{background:rgba(255,255,255,.58);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);border-top:.5px solid rgba(255,255,255,.8);border-radius:18px 18px 0 0}
+.sheet{background:rgba(250,250,252,.94);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border-top:.5px solid rgba(255,255,255,.8);border-radius:18px 18px 0 0}
 .sheet-list{background:transparent}
 .sheet-row{background:transparent;border-bottom:.5px solid rgba(0,0,0,.05)}
-.sheet-cancel{background:rgba(255,255,255,.7);border:0;border-radius:14px;margin:8px 12px calc(10px + var(--safe-b));padding-bottom:15px}
+.sheet-cancel{background:rgba(255,255,255,.92);border:0;border-radius:14px;margin:8px 12px calc(10px + var(--safe-b));padding-bottom:15px}
 .modal .box{background:rgba(255,255,255,.9);backdrop-filter:blur(26px) saturate(160%);-webkit-backdrop-filter:blur(26px) saturate(160%);border:.5px solid rgba(255,255,255,.9);border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.16)}
 .modal textarea,.modal input[type=text]{background:rgba(255,255,255,.7);border:.5px solid rgba(0,0,0,.05)}
 .st-cell{background:rgba(255,255,255,.5)}
@@ -739,7 +739,7 @@ body{
 [data-skin="night"] .sec,[data-skin="night"] .me-head,[data-skin="night"] .ci-head,
 [data-skin="night"] .sheet,[data-skin="night"] .sheet-cancel,[data-skin="night"] .modal .box,
 [data-skin="night"] .st-cell,[data-skin="night"] .page{
-  background:rgba(44,44,50,.66);border-color:rgba(255,255,255,.1);color:#EDEDED;
+  background:rgba(44,44,50,.94);border-color:rgba(255,255,255,.1);color:#EDEDED;
 }
 [data-skin="night"] .sec>.cell,[data-skin="night"] .sec>.row,[data-skin="night"] .sheet-row{color:#EDEDED;border-bottom-color:rgba(255,255,255,.08)}
 [data-skin="night"] .ci-name,[data-skin="night"] .me-name,[data-skin="night"] .cell .lbl{color:#F0F0F2}
@@ -2329,6 +2329,7 @@ https://example.com/2.mp3"></textarea>
 
     <!-- ===== 抽屉：操作菜单 ===== -->
     <div class="sheet" id="sheetActions">
+      <div class="sheet-title" id="actionTitle" style="display:none"></div>
       <div class="sheet-list" id="actionList"></div>
       <div class="sheet-cancel" id="actionCancel">取消</div>
     </div>
@@ -2430,7 +2431,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v52';
+const APP_VER = 'v53';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4063,10 +4064,12 @@ function closeTopPage() {
 }
 function backAllPages() { while (pageStack.length) closeTopPage(); }
 
-function actionSheet(items) {
+function actionSheet(items, title) {
   return new Promise(resolve => {
     const list = $('#actionList');
     list.innerHTML = '';
+    const ttl = document.getElementById('actionTitle');
+    if (ttl) { ttl.textContent = title || ''; ttl.style.display = title ? '' : 'none'; }
     const sheet = $('#sheetActions');
     items.forEach(it => {
       const b = document.createElement('button');
@@ -5891,10 +5894,11 @@ function bindUI() {
 }
 
 function manageGroup(gid) {
+  const gg = (S.cardGroups || []).find(x => x.id === gid) || {};
   actionSheet([
     { label: '重命名分组', value: 'rename', icon: 'card' },
     { label: '删除分组（字卡一起删）', value: 'del', icon: 'trash', danger: true }
-  ]).then(async v => {
+  ], '「' + (gg.name || '分组') + '」分组').then(async v => {
     if (!v) return;
     const g = S.cardGroups.find(x => x.id === gid); if (!g) return;
     if (v === 'rename') {
