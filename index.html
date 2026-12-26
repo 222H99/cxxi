@@ -1,15 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-icons="standard">
 <head>
-<meta charset="utf-8">
 <meta name="pwa" content="1">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAFjElEQVR42u3dPXMbVRjF8dXOVhTYqvhIvMV2Qo2tNDTAZ4FA4pgZKmK7ZQb4TICdFCIUGbqlsBmIY6IXr7T3uc/vP6Mmk+xor8655zla7Wby+Y9/NYXSN6iJSYlvquv7ntgx1mc8uik6okchGphkMADRoygzdISPgs2wcSN0G64AhI+ijdARPjIboSV+BO0JQyVAT/yIZoLBkqDrCR+JR6JuAOkSP8KmQUv8yNwLWuJHZhO0xI/MJlinBBM/qukEq5Zg4kdVJljlOgDxozoTtMSPzJ2go2xkph3KSUDEFFhUgokfVfeBlviROQl0AOgAdn9kTYGu6WkdEsDuj5Qp0FoTZOZmCbb7I0MKTCQA0AxzSyRQRQlmBaQrwy6EIfkIZOOHEYgLkHMMUoKRewSifxiBAAYAchrAFIS0RVgJRvYSzAHQAQAGANKNQCYgJO8AgBEIYACAAYBUHcBzgSABAAYAGABI1QGynvgPn7479/G/zuzsz2m2c54cPnuZpgU/OyT6ZTk6zWGG6g1A9MyQtgMQv3VcIgH+6Ov7wHYIf2Np8LKqNGj75uqeyFpexL/5zaUmvbQ1qf+U+LfC6eHOvBbNVNMBTo+I33onLcHEb93TdgDiH98EsTsAkJjQJfjM7l8EZ0dxS3EbVf1nM+IvygSznXlEHRmBkBpPhcBgRNRSyA5wPts1/hTI+Wx37kIYECoBgMwGiDYBnT80/hQ9Bj3cnbsQBkT5FqjxXCAM/nVQHE1JAOROAPs/Bg+ASCXYx4XMMACyl2CLgLwzkASAEgxkLcGd/ygemS1gBIISjP9n7/tXbzwJ7ZfP3plnO261JTjaj+HGFv/b/rzW466jfz+Gq3DnH0JU0Y5bOwxwB7GsKqpox81hADNQKlFvxQSB9OQ6ADJ3YNcBkNsCOgCUYEAJVoKbpln9otGyfz/acbOUYBfCEol6W1eEXQirgEViWVdM0Y6rAzDB4GKKdtya6SzBOGNDtONWa4Dec4EwdAfwXCCAAQAGAMruANYAQ3eASAbwWzhkdoARCDoAkLYDuB8AmWcgJRhKMKAEB+GT7154soHPRwkGdACYfu6cANFuCeub5sGJMahEHpy8mEbTkhEIuUcg1wGQdwAKeFP8P6/7J8+NQQVx/+T5NKKO2uiLTno+h7uNQCYg5Jt8/vMtUPTd56kUsP6JDcAE1j1lCb75OmCCrXLwNGbprfrJcExgnVcfgfq+qel1cHzJBJsU//HltCa9TPafXFT7PdBPX7znKWlDCr9CqukAt732pcEg7B9fTmvVyGSv4gS4yc8SYSXRZzjPVAZgBqJ/0wCPL1wLvs0gX27HIPtPjGlj4oaYEdkj/vFLsCUg/tQJ4H6AMcR/QfzFGID+tyv+x8RvBCJ+KMG5uEf8EoD4wQDEDyU4ifi/JX4dICkfE3+QBBABGxD/78SvAxA/GID4UXgHMAENwkffEL8EIH4wAPGDAYgfDED8CFCCteBV+fDRb8QvAYgfDED8YADiR9wOYA0W8gHx12sAv4VbIP6vid8IRPyolMn7X/0qA5C5A9A/dAAgbQeYWAZkrQBKMNInAJC5BANKMJB6BFKEka4AXyWACIAOAOQegYxBSDf+KMGQAJYAOsDr0SATkGL8kQAwAi1yCFDr7n9dgk08kABSAOl2/9tKMCABpAAy7P7XHWDhPxQSqFL8ixJAEqBq8esA0AGGchIQbfe/6gDLj/j6AKoS/zIlmAlQrfjX7QBMgCrEv0oH0AlQnfjvYgAmQHjx39UATIDQ4l+nBOsEqEb865bgt70RRkAI4f+bAMNqVhogjPiH6AB6AcKK/zoBNvpGpQGK3lS7Dd8RyQgoeprotnwijICixuhuxBNjBozeHbtCTpgZiL7JZoBFC8EUxL5x/gZ78hIdN0OtNgAAAABJRU5ErkJggg==">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAFjElEQVR42u3dPXMbVRjF8dXOVhTYqvhIvMV2Qo2tNDTAZ4FA4pgZKmK7ZQb4TICdFCIUGbqlsBmIY6IXr7T3uc/vP6Mmk+xor8655zla7Wby+Y9/NYXSN6iJSYlvquv7ntgx1mc8uik6okchGphkMADRoygzdISPgs2wcSN0G64AhI+ijdARPjIboSV+BO0JQyVAT/yIZoLBkqDrCR+JR6JuAOkSP8KmQUv8yNwLWuJHZhO0xI/MJlinBBM/qukEq5Zg4kdVJljlOgDxozoTtMSPzJ2go2xkph3KSUDEFFhUgokfVfeBlviROQl0AOgAdn9kTYGu6WkdEsDuj5Qp0FoTZOZmCbb7I0MKTCQA0AxzSyRQRQlmBaQrwy6EIfkIZOOHEYgLkHMMUoKRewSifxiBAAYAchrAFIS0RVgJRvYSzAHQAQAGANKNQCYgJO8AgBEIYACAAYBUHcBzgSABAAYAGABI1QGynvgPn7479/G/zuzsz2m2c54cPnuZpgU/OyT6ZTk6zWGG6g1A9MyQtgMQv3VcIgH+6Ov7wHYIf2Np8LKqNGj75uqeyFpexL/5zaUmvbQ1qf+U+LfC6eHOvBbNVNMBTo+I33onLcHEb93TdgDiH98EsTsAkJjQJfjM7l8EZ0dxS3EbVf1nM+IvygSznXlEHRmBkBpPhcBgRNRSyA5wPts1/hTI+Wx37kIYECoBgMwGiDYBnT80/hQ9Bj3cnbsQBkT5FqjxXCAM/nVQHE1JAOROAPs/Bg+ASCXYx4XMMACyl2CLgLwzkASAEgxkLcGd/ygemS1gBIISjP9n7/tXbzwJ7ZfP3plnO261JTjaj+HGFv/b/rzW466jfz+Gq3DnH0JU0Y5bOwxwB7GsKqpox81hADNQKlFvxQSB9OQ6ADJ3YNcBkNsCOgCUYEAJVoKbpln9otGyfz/acbOUYBfCEol6W1eEXQirgEViWVdM0Y6rAzDB4GKKdtya6SzBOGNDtONWa4Dec4EwdAfwXCCAAQAGAMruANYAQ3eASAbwWzhkdoARCDoAkLYDuB8AmWcgJRhKMKAEB+GT7154soHPRwkGdACYfu6cANFuCeub5sGJMahEHpy8mEbTkhEIuUcg1wGQdwAKeFP8P6/7J8+NQQVx/+T5NKKO2uiLTno+h7uNQCYg5Jt8/vMtUPTd56kUsP6JDcAE1j1lCb75OmCCrXLwNGbprfrJcExgnVcfgfq+qel1cHzJBJsU//HltCa9TPafXFT7PdBPX7znKWlDCr9CqukAt732pcEg7B9fTmvVyGSv4gS4yc8SYSXRZzjPVAZgBqJ/0wCPL1wLvs0gX27HIPtPjGlj4oaYEdkj/vFLsCUg/tQJ4H6AMcR/QfzFGID+tyv+x8RvBCJ+KMG5uEf8EoD4wQDEDyU4ifi/JX4dICkfE3+QBBABGxD/78SvAxA/GID4UXgHMAENwkffEL8EIH4wAPGDAYgfDED8CFCCteBV+fDRb8QvAYgfDED8YADiR9wOYA0W8gHx12sAv4VbIP6vid8IRPyolMn7X/0qA5C5A9A/dAAgbQeYWAZkrQBKMNInAJC5BANKMJB6BFKEka4AXyWACIAOAOQegYxBSDf+KMGQAJYAOsDr0SATkGL8kQAwAi1yCFDr7n9dgk08kABSAOl2/9tKMCABpAAy7P7XHWDhPxQSqFL8ixJAEqBq8esA0AGGchIQbfe/6gDLj/j6AKoS/zIlmAlQrfjX7QBMgCrEv0oH0AlQnfjvYgAmQHjx39UATIDQ4l+nBOsEqEb865bgt70RRkAI4f+bAMNqVhogjPiH6AB6AcKK/zoBNvpGpQGK3lS7Dd8RyQgoeprotnwijICixuhuxBNjBozeHbtCTpgZiL7JZoBFC8EUxL5x/gZ78hIdN0OtNgAAAABJRU5ErkJggg==">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
@@ -2543,7 +2542,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v80';
+const APP_VER = 'v81';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2855,8 +2854,6 @@ function applySkin() {
   if (k.ink) r.style.setProperty('--ink', k.ink);
   if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
-  const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
   const uni = tb.chat || {};
