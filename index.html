@@ -2543,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v92';
+const APP_VER = 'v93';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3559,7 +3559,7 @@ async function deliverReply(chatId) {
   const joinRate = (S.settings.joinRate == null ? 5 : Number(S.settings.joinRate));
   const joinCount = clamp(parseInt(S.settings.joinCount, 10) || 2, 2, 5);
   const pct = k => Math.random() * 100 < (S.settings[k] == null ? 5 : Number(S.settings[k]));
-  const RED_AMT = [5.2, 6.66, 8.88, 9.99, 13.14, 20];
+  const RED_AMT = [5.2, 6.66, 8.88, 9.99, 13.14, 20, 52, 66.6, 88.88, 131.4, 200, 520];
   if (pct('callRate') && !Call.on) { openCall({ dir: 'in' }); return; }
   if (Math.random() * 100 < patRate) {
     const pool = patPool();
@@ -3634,10 +3634,13 @@ function callSave(force) {
     if (!force && Date.now() - (callSave._t || 0) < 1500) return;
     callSave._t = Date.now();
     if (!Call.on) { localStorage.removeItem(CALL_KEY); return; }
-    localStorage.setItem(CALL_KEY, JSON.stringify({
+    var _st = {
       chatId: Call.chatId, dir: Call.dir, connected: Call.connected,
-      connectedAt: Call.connectedAt || 0, mini: Call.mini, scale: Call.scale, ts: Date.now()
-    }));
+      connectedAt: Call.connectedAt || Call.t0 || 0, mini: Call.mini, scale: Call.scale, ts: Date.now()
+    };
+    localStorage.setItem(CALL_KEY, JSON.stringify(_st));
+    /* 再落一份 IndexedDB，避免站点存储被清后通话丢掉 */
+    try { if (typeof kvSet === 'function') kvSet('call_state', _st); } catch (e) { }
   } catch (e) { }
 }
 window.__callActive = function () { try { return !!Call.on; } catch (e) { return false; } };
@@ -3739,7 +3742,9 @@ function openCall({ dir = 'in', restore = null } = {}) {
   if (restore && restore.connected) {
     /* 从上次的通话里恢复：不重新响铃、不重抽拒接，直接接上计时 */
     Call.connected = true; Call.rejected = false;
-    Call.t0 = Number(restore.connectedAt) || Date.now();
+    var _ca = Number(restore.connectedAt) || Number(restore.ts) || Date.now();
+    Call.t0 = _ca;
+    Call.connectedAt = _ca;   /* 必须写回：不然下次更新存进去的是 0，又会从 0 重新计时 */
     Call.mini = !!restore.mini; if (Number(restore.scale) > 0) Call.scale = Number(restore.scale);
     startCallTimer();
     setCallBtns([{ label: '挂断', act: 'hangup', kind: 'no' }]);
@@ -3773,6 +3778,7 @@ async function callRestore() {
   if (Call.on) return;
   let st = null;
   try { const raw = localStorage.getItem(CALL_KEY); if (raw) st = JSON.parse(raw); } catch (e) { st = null; }
+  if (!st) { try { const r2 = (typeof kvGet === 'function') ? await kvGet('call_state') : null; if (r2 && r2.chatId) st = r2; } catch (e) { } }
   if (!st || !st.chatId) return;
   const tooOld = Date.now() - (Number(st.ts) || 0) > 12 * 3600 * 1000;
   const abandonedOut = !st.connected && st.dir === 'out';   /* 还没接通的去电，过了这么久就当已取消 */
@@ -4254,9 +4260,11 @@ async function saveSurvey() {
 }
 
 async function sendRed() {
-  const v = await modalPrompt({ title: '发红包', desc: '发到当前聊天，对方点开就能领', value: '6.66', placeholder: '金额', okText: '塞钱进红包' });
+  const v = await modalPrompt({ title: '发红包', desc: '发到当前聊天，金额不设上限', value: '6.66', placeholder: '金额', okText: '塞钱进红包' });
   if (v === null) return;
-  const amt = Math.max(0.01, Math.min(200, Math.round((parseFloat(v) || 6.66) * 100) / 100));
+  let _n = parseFloat(String(v).replace(/[^0-9.]/g, ''));
+  if (!isFinite(_n) || _n <= 0) _n = 6.66;
+  const amt = Math.max(0.01, Math.round(_n * 100) / 100);
   closePanel();
   await pushMessage({ side: 'me', kind: 'red', amount: amt, opened: false });
 }
