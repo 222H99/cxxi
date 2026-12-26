@@ -2543,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v90';
+const APP_VER = 'v91';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3520,7 +3520,7 @@ function patPool() {
 }
 async function patTa(tpl) {
   const c = currentChat(); if (!c) return;
-  const taName = c.name || S.settings.taName || 'TA';
+  const taName = chatRemark(c);   /* 聊天页显示备注 */
   const mine = myPatTemplates();
   const use = (tpl == null || tpl === '') ? mine[Math.floor(Math.random() * mine.length)] : tpl;
   await pushMessage({ side: 'me', kind: 'pat', text: patLineOf(use, taName) });
@@ -3617,7 +3617,7 @@ async function deliverReply(chatId) {
   if (Math.random() * 100 < patRate) {
     const pool = patPool();
     const txt = pool[Math.floor(Math.random() * pool.length)];
-    const nm = chat.name || S.settings.taName || 'TA';
+    const nm = chatRemark(chat);   /* 聊天页显示备注 */
     m = { id: uid(), ts: Date.now(), side: 'ta', kind: 'pat', text: /^拍/.test(txt) ? (nm + ' ' + txt) : (nm + ' 拍了拍你，' + txt), chatId: chat.id };
   } else if (pct('redRate')) {
     m = { id: uid(), ts: Date.now(), side: 'ta', kind: 'red', chatId: chat.id, amount: RED_AMT[Math.floor(Math.random() * RED_AMT.length)], opened: false };
@@ -4387,6 +4387,7 @@ function memRestore(key, el) {
 function openPage(id) {
   if (isLockedNow()) return;            /* 密码没输完，里面的页面一律不许打开 */
   try { if (Call.on && Call.connected && !Call.mini) { Call.mini = true; paintCall(); callSave(true); } } catch (e) { }
+  try { Array.prototype.forEach.call(document.querySelectorAll('.sheet.open'), function (x) { closeSheet(x); }); } catch (e) { }
   const p = document.getElementById(id);
   p.classList.add('show');
   memRestore('pg:' + id, scrBody(p));
@@ -7453,8 +7454,11 @@ function renderPostPage(pid) {
   if (!cmts.length) html += '<div class="xp-empty">还没有人回复，说点什么</div>';
   const cmtRow = function (c, isRep) {
     const isMe = c.side === 'me';
-    const nm = isMe ? (S.settings.myName || '我') : (S.settings.taName || 'TA');
-    const av = isMe ? S.settings.myAvatar : (postAuthor(p).av);
+    /* 谁写的就用谁的头像/昵称：先看评论里记的 by，没有才退回帖子作者 */
+    const who = (!isMe && c.by) ? (S.chats || []).find(x => x.id === c.by) : null;
+    const nm = isMe ? (S.settings.myName || '我')
+             : (who ? (who.nick || who.name || S.settings.taName || 'TA') : (S.settings.taName || 'TA'));
+    const av = isMe ? S.settings.myAvatar : ((who && who.avatar) || postAuthor(p).av);
     const cid = c.id || ('c' + (c.ts || 0));
     const toName = c.to && c.to.name ? c.to.name : (isRep ? (isMe ? (S.settings.taName || 'TA') : (S.settings.myName || '我')) : '');
     return '<div class="xp-c' + (isRep ? ' rep' : '') + '" data-cid="' + cid + '">' +
@@ -7558,8 +7562,11 @@ async function sendPostComment() {
   inp.value = '';
   const tgt = S.ui.cmtTarget && S.ui.cmtTarget.pid === p.id ? S.ui.cmtTarget.cid : null;
   const target = tgt ? findCmt(p.comments, tgt) : null;
-  const mine = { id: uid(), side: 'me', text: t, ts: Date.now() };
-  if (target) mine.to = { id: tgt, name: cmtNameOf(target.side), side: target.side };
+  const mine = { id: uid(), side: 'me', by: S.chatId || null, text: t, ts: Date.now() };
+  if (target) {
+    var twho = (target.side !== 'me' && target.by) ? (S.chats || []).find(x => x.id === target.by) : null;
+    mine.to = { id: tgt, name: twho ? (twho.nick || twho.name || cmtNameOf(target.side)) : cmtNameOf(target.side), side: target.side };
+  }
   pushCmtReply(p, target ? tgt : null, mine);
   S.ui.cmtTarget = null;
   if (inp) inp.placeholder = '发布你的回复';
@@ -7766,8 +7773,11 @@ async function flushFeedPending() {
         cText = n > 1 ? joinCards(picked) : stripCardTail(picked[0]) || picked[0];
       }
       const tgtC = it.re ? findCmt(p.comments, it.re) : null;
-      const taObj = { id: uid(), side: 'ta', text: cText, ts: Date.now() };
-      if (tgtC) taObj.to = { id: it.re, name: cmtNameOf(tgtC.side), side: tgtC.side };
+      const taObj = { id: uid(), side: 'ta', by: it.by || p.by || (chatList()[0] || {}).id, text: cText, ts: Date.now() };
+      if (tgtC) {
+        var w2 = (tgtC.side !== 'me' && tgtC.by) ? (S.chats || []).find(x => x.id === tgtC.by) : null;
+        taObj.to = { id: it.re, name: w2 ? (w2.nick || w2.name || cmtNameOf(tgtC.side)) : cmtNameOf(tgtC.side), side: tgtC.side };
+      }
       pushCmtReply(p, tgtC ? it.re : null, taObj);
       pushNotif({ kind: it.type === 'taReply' ? 'reply' : 'cmt', pid: p.id, text: cText });
       changed = true; msg = (S.settings.taName || 'TA') + (it.type === 'taReply' ? ' 回复了你的评论' : ' 评论了你的动态');
@@ -9007,6 +9017,13 @@ function ensureBanner() {
 }
 function showMsgBanner(chat, text) {
   if (isLockedNow()) return;            /* 锁屏时不弹里面的横幅 */
+  /* 正在帖子页看评论/回评论时不挡视线，消息只进铃铛 */
+  try {
+    var pp = document.getElementById('pagePost');
+    if (pp && pp.classList.contains('show')) return;
+    var ti = document.getElementById('xpText');
+    if (ti && ti === document.activeElement) return;
+  } catch (e) { }
   const el = ensureBanner();
   el.dataset.chat = chat.id;
   el.querySelector('.mb-name').textContent = chat.name || 'TA';
