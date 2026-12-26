@@ -530,6 +530,17 @@ body,html{-webkit-tap-highlight-color:transparent}
 .row .chev{color:#c4c4c4;display:flex}
 .row.tap:active{background:#F7F7F7}
 
+/* 启动瞬间：磨砂层太多，iOS 上会先糊成一团几秒才展开，先关掉再淡入 */
+body.is-booting .tv-body > *,
+body.is-booting .tv-body .mecard,
+body.is-booting .tv-body .daycard,
+body.is-booting .tabview > .nav,
+body.is-booting #tabbar{
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.is-booting .tv-body{opacity:.001;transition:none}
+body.booted .tv-body{opacity:1;transition:opacity .18s ease}
 .bub-prev{margin:8px 12px 4px;padding:12px 10px;border-radius:16px;background:rgba(255,255,255,.45);
   border:.5px solid rgba(255,255,255,.75);box-shadow:0 1px 3px rgba(40,44,54,.05);display:flex;flex-direction:column;gap:9px}
 [data-skin="night"] .bub-prev{background:rgba(44,44,50,.55);border-color:rgba(255,255,255,.10)}
@@ -2528,7 +2539,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v66';
+const APP_VER = 'v67';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -5699,10 +5710,18 @@ function renderReplyPage() {
       try { renderReplyPage(); } catch (e) { }
       toast(why + '，已改用站内横幅 + 提示音', 3200);
     };
-    if (!('Notification' in window)) return fallback('这个浏览器不支持系统通知');
-    if (!window.isSecureContext) return fallback('当前不是 https 环境，浏览器不给通知');
-    let perm = Notification.permission;
-    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
+    const env = sysNotifyEnv();
+    if (env === 'ios-browser') {
+      await fallback('iOS 里网页版发不了通知');
+      toast('想收系统通知：Safari 分享 → 添加到主屏幕，再从主屏幕打开这个站，设置里再开一次', 5200);
+      return;
+    }
+    if (env === 'unsupported') return fallback('这个浏览器不支持系统通知');
+    if (env === 'insecure') return fallback('当前不是 https 环境，浏览器不给通知');
+    let perm = ('Notification' in window) ? Notification.permission : 'default';
+    if (perm === 'default' && 'Notification' in window) {
+      try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; }
+    }
     if (perm !== 'granted') return fallback(perm === 'denied' ? '通知权限被拒绝' : '没拿到通知权限');
     S.settings.sysNotify = true; await persistSettings(); renderReplyPage(); toast('系统通知已开启');
   };
@@ -8943,11 +8962,26 @@ function lkKey(k) {
     el.classList.add('hide');
     setTimeout(function () { el.style.display = 'none'; }, 340);
     try { unlockAudio(); } catch (e) { }
+    /* 解锁瞬间也压一下磨砂：等桌面卡片排好版再一起淡入，不会先叠成一团 */
+    settleHome();
     return;
   }
   el.classList.add('shake');
   try { if (navigator.vibrate) navigator.vibrate([16, 55, 16]); } catch (e) { }
   setTimeout(function () { el.classList.remove('shake'); lkBuf = ''; lkPaint(); }, 440);
+}
+function settleHome() {
+  if (!document.querySelector('.tv-body')) return;
+  document.body.classList.add('is-booting');
+  document.body.classList.remove('booted');
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        document.body.classList.remove('is-booting');
+        document.body.classList.add('booted');
+      }, 140);
+    });
+  });
 }
 function lockNow() {
   const el = document.getElementById('lockScreen');
@@ -9174,14 +9208,27 @@ function stopKeepAlive() {
   try { if (KA.osc) { KA.osc.stop(); KA.osc.disconnect(); KA.osc = null; } } catch (e) { KA.osc = null; }
   try { const a = document.getElementById('kaAudio'); if (a) { a.pause(); a.remove(); } } catch (e) { }
 }
-function sysNotifyHint() {
+function sysNotifyEnv() {
   try {
-    if (!('Notification' in window)) return '这个浏览器不支持，用站内横幅 + 提示音';
-    if (!window.isSecureContext) return '需要 https，当前用站内横幅 + 提示音';
-    if (Notification.permission === 'denied') return '权限被拒绝，用站内横幅 + 提示音（可去系统设置里放开）';
-    if (Notification.permission === 'granted') return '已授权，切到后台也会弹';
-    return '切到后台也弹系统通知，需要授权；拿不到会自动降级';
-  } catch (e) { return '切到后台也弹系统通知，需要授权'; }
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/i.test(ua);
+    const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    if (!window.isSecureContext) return 'insecure';
+    if (!('Notification' in window) && !('serviceWorker' in navigator)) return 'unsupported';
+    if (ios && !standalone) return 'ios-browser';        /* iOS 只有「加到主屏幕」的 PWA 才能发通知 */
+    if ('Notification' in window && Notification.permission === 'denied') return 'denied';
+    if ('Notification' in window && Notification.permission === 'granted') return 'granted';
+    return 'prompt';
+  } catch (e) { return 'unsupported'; }
+}
+function sysNotifyHint() {
+  const env = sysNotifyEnv();
+  if (env === 'granted') return '已授权，切到后台也会弹';
+  if (env === 'ios-browser') return 'iOS 只能在「已添加到主屏幕」的版本里发通知，先加到主屏幕再打开这个开关';
+  if (env === 'denied') return '权限被拒绝，用站内横幅 + 提示音（可去系统设置里放开）';
+  if (env === 'insecure') return '需要 https，当前用站内横幅 + 提示音';
+  if (env === 'unsupported') return '这个浏览器不支持通知，用站内横幅 + 提示音';
+  return '切到后台也弹系统通知，需要授权；拿不到会自动降级';
 }
 /* 点一下就把静音保活挂上（浏览器只允许在用户手势里起音频） */
 document.addEventListener('pointerdown', function () { try { startKeepAlive(); } catch (e) { } }, { capture: true, passive: true });
@@ -9223,7 +9270,14 @@ function notifyIncoming(chat, m) {
         silent: false
       });
       n.onclick = function () { try { window.focus(); } catch (e) { } openChat(chat.id); n.close(); };
-    } catch (e) { }
+    } catch (e) {
+      /* iOS 主屏幕版没有 Notification 构造器，退回 Service Worker 通知 */
+      try {
+        navigator.serviceWorker.ready.then(function (reg) {
+          reg.showNotification(chat.name || 'TA', { body: text, tag: 'wx-' + chat.id, icon: SITE_ICON, badge: SITE_ICON, silent: false });
+        }).catch(function () { });
+      } catch (_) { }
+    }
   }
 }
 
@@ -10256,6 +10310,8 @@ function bindMusicUI() {
 
 async function init() {
   try {
+    /* 先把磨砂关掉、内容藏起来，等首屏布局算完再一次性淡入，避免卡片叠在一起几秒 */
+    document.body.classList.add('is-booting');
     try { lockInit(); } catch (e) { }
     await openDB();
     await loadSettings();
@@ -10289,6 +10345,15 @@ async function init() {
     window.addEventListener('pagehide', function () { try { callSave(true); } catch (e) { } });
     window.addEventListener('beforeunload', function () { try { callSave(true); } catch (e) { } });
     scrollBottom();
+    /* 两帧之后布局已经稳了，再放磨砂 + 淡入 */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          document.body.classList.remove('is-booting');
+          document.body.classList.add('booted');
+        }, 120);
+      });
+    });
     setInterval(function () { if (!document.hidden) { try { ensureDayCard(); } catch (e) { } } }, 60000);
     if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { } }
   } catch (e) {
