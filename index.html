@@ -2543,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v70';
+const APP_VER = 'v71';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2734,7 +2734,7 @@ const DEFAULT_SETTINGS = {
   stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5,   surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
   chatRad: 6, chatFont: 16, avaSize: 40, bubbleShape: 'round', bubbleCss: '', beautyPresets: [],
   myPats: ['拍了拍{ta}'],
-  notify: true, sysNotify: false, autoStatus: true,
+  notify: true, sysNotify: false, autoStatus: true, dayAuto: true, dayFastMin: 5, daySlowMin: 20,
   groupNames: { personal: '个人', group: '群聊' }, groupDel: {},
   taAutoOn: true, taAutoGapMin: 5, taAutoMinMin: 1, taAutoMaxMin: 5, taNextGapMin: 0, soundOn: true, taAutoTexts: '', taAutoAt: '', taAutoLast: '', feedBackfill: true,
   skin: {
@@ -5611,6 +5611,14 @@ function renderReplyPage() {
     '<div class="chev">' + svg('chev', 'xs') + '</div></div>' +
     '</div>' +
     '<div class="sec">' +
+    '<div class="row"><div class="label">今日字卡自动换<small>桌面那张字卡会按间隔自己换，不用等第二天</small></div>' +
+    '<div class="switch' + (s.dayAuto !== false ? ' on' : '') + '" id="swDayAuto"></div></div>' +
+    '<div class="row"><div class="label">最快（分钟）<small>间隔在最快~最慢之间随机</small></div>' +
+    stepperHTML('dayFast', (s.dayFastMin == null ? 5 : s.dayFastMin), 1, 1440) + '</div>' +
+    '<div class="row"><div class="label">最慢（分钟）</div>' +
+    stepperHTML('daySlow', (s.daySlowMin == null ? 20 : s.daySlowMin), 1, 1440) + '</div>' +
+    '</div>' +
+    '<div class="sec">' +
     '<div class="row"><div class="label">使用哪组字卡</div>' +
     '<select id="selGroup" style="border:0;font-size:15px;color:#8f8f8f;background:#fff;outline:none;text-align:right">' + groupOpts + '</select></div>' +
     '</div>' +
@@ -5676,6 +5684,26 @@ function renderReplyPage() {
         S.settings.taAutoMaxMin = S.settings.taAutoMinMin;
       }
       await persistSettings();
+    };
+    wrap.querySelector('[data-d="-1"]').onclick = function () { commit(Number(input.value) - 1); };
+    wrap.querySelector('[data-d="1"]').onclick = function () { commit(Number(input.value) + 1); };
+    input.onchange = function () { commit(input.value); };
+  });
+  if ($('#swDayAuto')) $('#swDayAuto').onclick = async () => {
+    S.settings.dayAuto = S.settings.dayAuto === false;
+    await persistSettings(); renderReplyPage(); scheduleDayCardRotate();
+    toast(S.settings.dayAuto !== false ? '今日字卡会自动换' : '今日字卡不再自动换');
+  };
+  [['dayFast', 'dayFastMin'], ['daySlow', 'daySlowMin']].forEach(function (it) {
+    const wrap = document.querySelector('[data-step="' + it[0] + '"]');
+    if (!wrap) return;
+    const input = wrap.querySelector('input');
+    const commit = async function (v) {
+      S.settings[it[1]] = clamp(Math.round(Number(v) || 1), 1, 1440);
+      input.value = S.settings[it[1]];
+      if (it[1] === 'dayFastMin' && S.settings.daySlowMin < S.settings.dayFastMin) S.settings.daySlowMin = S.settings.dayFastMin;
+      if (it[1] === 'daySlowMin' && S.settings.daySlowMin < S.settings.dayFastMin) S.settings.dayFastMin = S.settings.daySlowMin;
+      await persistSettings(); scheduleDayCardRotate();
     };
     wrap.querySelector('[data-d="-1"]').onclick = function () { commit(Number(input.value) - 1); };
     wrap.querySelector('[data-d="1"]').onclick = function () { commit(Number(input.value) + 1); };
@@ -9385,6 +9413,39 @@ function notifyIncoming(chat, m) {
   }
 }
 
+/* 今日字卡：按随机间隔自动换（桌面那张不用等到第二天） */
+let dayCardTimer = null;
+function dayGapMs() {
+  const f = Math.max(1, Math.round(Number(S.settings.dayFastMin) || 5));
+  const sl = Math.max(f, Math.round(Number(S.settings.daySlowMin) || 20));
+  return (f + Math.random() * (sl - f)) * 60000;
+}
+function scheduleDayCardRotate() {
+  clearTimeout(dayCardTimer);
+  if (S.settings.dayAuto === false) return;
+  dayCardTimer = setTimeout(async function () {
+    try { await rotateDayCards(); } catch (e) { }
+    scheduleDayCardRotate();
+  }, dayGapMs());
+}
+async function rotateDayCards() {
+  const chat = currentChat();
+  if (!chat) return false;
+  const pool = dayPool(chat);
+  if (!pool.length) return false;
+  const next = pickFromPool(pool, String(chat.dayCardText || '') + '\u0001' + String(chat.dayMineText || ''));
+  if (!next) return false;
+  chat.dayCardText = next;
+  chat.dayMineText = pickFromPool(pool, next) || chat.dayMineText;
+  chat.dayCardDate = new Date().toDateString();
+  try { await dbPut('chats', chat); } catch (e) { }
+  const el = document.getElementById('dcText');
+  if (el) {
+    el.style.transition = 'opacity .22s'; el.style.opacity = '0';
+    setTimeout(function () { try { paintDayCard(); } catch (e) { } }, 200);
+  } else { try { paintDayCard(); } catch (e) { } }
+  return true;
+}
 /* 他的状态：随机时间自动换 */
 let statusTimer = null;
 function scheduleStatusRotate() {
@@ -10443,6 +10504,7 @@ async function init() {
     bindMusicUI();
     startFeedScheduler();
     autoVersionCheck();
+    try { scheduleDayCardRotate(); } catch (e) { }
     try { await callRestore(); } catch (e) { }
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && Call.on) { try { paintCall(); } catch (e) { } }
