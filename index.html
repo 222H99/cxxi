@@ -249,12 +249,12 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
 @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .msg.me{flex-direction:row-reverse}
 .avatar{
-  width:40px;height:40px;border-radius:5px;flex:0 0 40px;overflow:hidden;
+  width:var(--ava-size,40px);height:var(--ava-size,40px);border-radius:5px;flex:0 0 var(--ava-size,40px);overflow:hidden;
   display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:600;
   letter-spacing:0;user-select:none;
 }
 .avatar img{width:100%;height:100%;object-fit:cover}
-.body{max-width:calc(100% - 108px);display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.body{max-width:calc(100% - var(--ava-size,40px) - 68px);display:flex;flex-direction:column;align-items:flex-start;min-width:0}
 .msg.me .body{align-items:flex-end}
 .bubble{
   position:relative;padding:9px 12px;border-radius:calc(var(--rad) * 1 + var(--rad-extra, 0px));font-size:var(--chat-font,16px);line-height:1.45;
@@ -559,6 +559,9 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
 .skin-card .nm{font-size:11.5px;text-align:center;padding:6px 0;color:#666}
 .skin-card.on .nm{color:var(--accent);font-weight:500}
 
+.grp-wrap{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto}
+.grp-more{width:24px;height:24px;border:0;border-radius:50%;background:rgba(140,148,160,.16);color:#7d8794;font-size:14px;line-height:1;padding:0;font-family:inherit}
+.grp-more:active{background:rgba(140,148,160,.3)}
 .color-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:.5px solid var(--line-soft);background:#fff}
 .color-row .label{flex:1;font-size:15px}
 .color-dot{width:26px;height:26px;border-radius:7px;border:.5px solid rgba(0,0,0,.12);overflow:hidden;flex:0 0 auto;position:relative}
@@ -761,17 +764,35 @@ body{
 body[data-ink-on] .nav-name,
 body[data-ink-on] .me-name,
 body[data-ink-on] .ci-name,
+body[data-ink-on] .ci-msg,
 body[data-ink-on] .cell .lbl,
 body[data-ink-on] .row .label,
 body[data-ink-on] .card-text,
 body[data-ink-on] .sv-q,
 body[data-ink-on] .dc-text,
-body[data-ink-on] .list-note b{color:var(--ink,#111111)}
+body[data-ink-on] .sec-title,
+body[data-ink-on] .lb-name,
+body[data-ink-on] .mb-rtop b,
+body[data-ink-on] .mo-text,
+body[data-ink-on] .sr-txt,
+body[data-ink-on] .xt,
+body[data-ink-on] .empty-line,
+body[data-ink-on] .chip,
+body[data-ink-on] .tool,
+body[data-ink-on] .title,
+body[data-ink-on] .list-note b{color:var(--ink,#111111) !important}
 body[data-ink-on] .cell .lbl .sub,
 body[data-ink-on] .row .label small,
 body[data-ink-on] .list-note,
 body[data-ink-on] .meta,
-body[data-ink-on] .r-sub{color:var(--ink-2,#8A9099)}
+body[data-ink-on] .r-sub,
+body[data-ink-on] .ci-time,
+body[data-ink-on] .nav-status,
+body[data-ink-on] .mb-rtime,
+body[data-ink-on] .sr-time,
+body[data-ink-on] .note,
+body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
+.ink-sample{display:block;width:fit-content;max-width:100%;font-size:11.5px;margin-top:3px;letter-spacing:.2px}
 
 /* ===== 夜间模式整体适配 ===== */
 [data-skin="night"] .chatdetail{background-image:none}
@@ -1351,13 +1372,11 @@ body[data-ink-on] .r-sub{color:var(--ink-2,#8A9099)}
 /* ===== 红包 / 问卷 / 通话气泡 ===== */
 .xcard{width:218px;border-radius:11px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08);text-align:left}
 .xcard.red{background:var(--accent, #8A8F98);color:#fff;box-shadow:inset 0 -34px 54px rgba(0,0,0,.16)}
-body[data-redbox="classic"] .xcard.red{background:linear-gradient(142deg,#F76A5A 0%,#EC4B3C 52%,#DE3A2B 100%);box-shadow:none}
 .xcard .xh{display:flex;align-items:center;gap:10px;padding:13px 13px 10px}
 .xcard .xh .xi{width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;color:#6E747D}
 .xcard .xt{font-size:14px;font-weight:600;line-height:1.35}
 .xcard .xs{font-size:11px;opacity:.85;margin-top:2px}
 .xcard .xf{padding:8px 13px;background:rgba(255,255,255,.22);font-size:11px}
-body[data-redbox="classic"][data-skin="night"] .xcard.red{background:linear-gradient(142deg,#C04234 0%,#A02F24 58%,#7E241B 100%);color:#FBEDEA}
 [data-skin="night"] .xcard.red{color:#fff;box-shadow:inset 0 0 0 320px rgba(0,0,0,.42),inset 0 -34px 54px rgba(0,0,0,.3)}
 [data-skin="night"] .xcard.plain{background:rgba(58,58,64,.96);color:#EDEDED}
 [data-skin="night"] .xcard.plain .xt{color:#F0F0F2}
@@ -2470,7 +2489,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v61';
+const APP_VER = 'v62';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2649,9 +2668,8 @@ const DEFAULT_SETTINGS = {
   taName: 'TA', taStatus: '在线，随时找我', taAvatar: null,
   autoReply: true, replyCount: 1, fastestSec: 3, slowestSec: 120, slowestMin: 2, replyGroup: 'all',
   patRate: 5, joinRate: 5, joinCount: 2,
-  stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5, redClassic: false,
-  surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
-  chatRad: 6, chatFont: 16, bubbleShape: 'round', bubbleCss: '', beautyPresets: [],
+  stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5,   surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
+  chatRad: 6, chatFont: 16, avaSize: 40, bubbleShape: 'round', bubbleCss: '', beautyPresets: [],
   myPats: ['拍了拍{ta}'],
   notify: true, sysNotify: false, autoStatus: true,
   groupNames: { personal: '个人', group: '群聊' }, groupDel: {},
@@ -2713,6 +2731,43 @@ function avatarInner(assetId, letter) {
   return '<span>' + esc(String(letter || '·').slice(0, 2)) + '</span>';
 }
 
+/* 白天 / 夜间各存一套配色：切换只换「当前用哪套」，互相不覆盖 */
+function skinMode() { return S.settings.skin.preset === 'night' ? 'night' : 'day'; }
+function skinPalette(mode) {
+  const k = S.settings.skin;
+  const def = mode === 'night' ? SKINS.night : (SKINS[k.dayPreset] || SKINS.wechat);
+  k.day = k.day || {}; k.night = k.night || {};
+  const cur = k[mode];
+  /* 旧数据：以前把白天配色存成 daySkin */
+  if (!Object.keys(cur).length) {
+    const legacy = mode === 'day' ? k.daySkin : k.nightSkin;
+    if (legacy) Object.assign(cur, legacy);
+  }
+  const p = {
+    accent: cur.accent || def.accent,
+    myBubble: cur.myBubble || def.myBubble,
+    taBubble: cur.taBubble || def.taBubble,
+    myInk: cur.myInk || def.myInk || '#111111',
+    taInk: cur.taInk || def.taInk || (mode === 'night' ? '#FFFFFF' : '#111111'),
+    bgColor: cur.bgColor || def.bgColor,
+    navBg: cur.navBg || def.navBg || (mode === 'night' ? '#1B1B1F' : '#FFFFFF')
+  };
+  k[mode] = p;
+  return p;
+}
+function skinLoad(mode) {
+  const k = S.settings.skin;
+  const p = skinPalette(mode);
+  k.accent = p.accent; k.myBubble = p.myBubble; k.taBubble = p.taBubble;
+  k.myInk = p.myInk; k.taInk = p.taInk; k.bgColor = p.bgColor; k.navBg = p.navBg;
+  k.preset = (mode === 'night') ? 'night' : (k.dayPreset || 'wechat');
+}
+function skinSave() {
+  const k = S.settings.skin;
+  const p = skinPalette(skinMode());
+  p.accent = k.accent; p.myBubble = k.myBubble; p.taBubble = k.taBubble;
+  p.myInk = k.myInk; p.taInk = k.taInk; p.bgColor = k.bgColor; p.navBg = k.navBg || p.navBg;
+}
 function applySkin() {
   const k = S.settings.skin, r = document.documentElement;
   r.style.setProperty('--accent', k.accent);
@@ -2723,6 +2778,7 @@ function applySkin() {
   r.style.setProperty('--rad', (Number(S.settings.chatRad) >= 0 ? Number(S.settings.chatRad) : 6) + 'px');
   r.dataset.bub = S.settings.bubbleShape || 'round';
   r.style.setProperty('--chat-font', (Number(S.settings.chatFont) || 16) + 'px');
+  r.style.setProperty('--ava-size', (Number(S.settings.avaSize) || 40) + 'px');
   r.style.setProperty('--bg', k.bgColor);
   r.style.setProperty('--nav-bg', k.navBg || '#FFFFFF');
   r.style.setProperty('--bar-bg', k.navBg || '#FFFFFF');
@@ -2735,7 +2791,7 @@ function applySkin() {
   document.body.toggleAttribute('data-ink-on', inkOn);
   if (k.ink) r.style.setProperty('--ink', k.ink);
   if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
-  document.body.dataset.redbox = S.settings.redClassic ? 'classic' : 'theme';
+  document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
@@ -4429,7 +4485,20 @@ function renderCardsPage() {
       b.dataset.g = key; b.textContent = label; gr.appendChild(b);
     };
     mk('全部 ' + all.length, 'all');
-    groupsOfKind(kind).forEach(g => mk(g.name + ' ' + all.filter(c => c.groupId === g.id).length, g.id, 'grp'));
+    groupsOfKind(kind).forEach(function (g) {
+      const wrap = document.createElement('span');
+      wrap.className = 'grp-wrap';
+      const b = document.createElement('button');
+      b.className = 'chip grp' + (gid === g.id ? ' on' : '');
+      b.dataset.g = g.id;
+      b.textContent = g.name + ' ' + all.filter(c => c.groupId === g.id).length;
+      const more = document.createElement('button');
+      more.className = 'grp-more';
+      more.dataset.gm = g.id;
+      more.textContent = '⋯';
+      more.onclick = function (e) { e.stopPropagation(); manageGroup(g.id); };
+      wrap.appendChild(b); wrap.appendChild(more); gr.appendChild(wrap);
+    });
     const add = document.createElement('button');
     add.className = 'chip add'; add.textContent = '＋ 分组';
     add.onclick = addGroup; gr.appendChild(add);
@@ -4987,20 +5056,39 @@ function renderSkinPage() {
   const k = S.settings.skin;
   const icoOpts = [['thin', '细线'], ['standard', '标准'], ['bold', '粗描'], ['round', '圆润']].map(([id, label]) =>
     '<button class="ico-opt' + (k.iconStyle === id ? ' on' : '') + '" data-ico="' + id + '">' + svg('chat', 'sm') + '<span>' + label + '</span></button>').join('');
-  const nightOn = (k.preset === 'night');
+  const mode = skinMode();
+  const modeChip = function (id, label) {
+    return '<button class="chip' + (mode === id ? ' on' : '') + '" data-mode="' + id + '">' + label + '</button>';
+  };
+  const fontN = clamp(Number(S.settings.chatFont) || 16, 12, 22);
+  const avaN = clamp(Number(S.settings.avaSize) || 40, 28, 56);
   $('#skinBody').innerHTML =
-    '<div class="sec"><div class="row"><div class="label">夜间模式<small>深色界面，气泡文字自动转白</small></div>' +
-    '<div class="switch' + (nightOn ? ' on' : '') + '" id="swNight"></div></div></div>' +
-    '<div class="sec-title">颜色</div>' +
+    '<div class="sec">' +
+      '<div class="row"><div class="label">白天 / 夜间<small>两套配色各存一份，来回切不会互相覆盖</small></div>' +
+      '<div class="chips" style="padding:0;flex:0 0 auto">' + modeChip('day', '白天') + modeChip('night', '夜间') + '</div></div>' +
+    '</div>' +
+    '<div class="sec-title">' + (mode === 'night' ? '夜间配色' : '白天配色') + '</div>' +
     '<div class="sec">' +
     colorRow('主题色（发送键 / 强调）', 'accent', k.accent) +
     colorRow('我的气泡', 'myBubble', k.myBubble) +
     colorRow('对方气泡', 'taBubble', k.taBubble) +
+    colorRow('我这边气泡文字', 'myInk', k.myInk || '#111111') +
+    colorRow('对方气泡文字', 'taInk', k.taInk || '#111111') +
     colorRow('聊天背景色', 'bgColor', k.bgColor) +
-    colorRow('文字颜色（标题 / 列表 / 正文）', 'ink', k.ink || '#111111') +
-    colorRow('次要文字颜色（说明 / 时间）', 'ink2', k.ink2 || '#8A9099') +
+    '<div class="row tap" id="resetBubble"><div class="label">恢复这套的气泡默认颜色</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' +
+    '</div>' +
+    '<div class="sec-title">全局文字颜色</div>' +
+    '<div class="sec">' +
+    colorRow('文字颜色（标题 / 列表 / 正文）', 'ink', k.ink || (mode === 'night' ? '#F2F3F5' : '#111111')) +
+    colorRow('次要文字颜色（说明 / 时间）', 'ink2', k.ink2 || (mode === 'night' ? '#9AA1AC' : '#8A9099')) +
     '<div class="row tap" id="resetInk"><div class="label">恢复默认文字颜色</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' +
-    '<div class="row tap" id="resetBubble"><div class="label">恢复默认气泡颜色</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' +
+    '</div>' +
+    '<div class="sec-title">大小</div>' +
+    '<div class="sec">' +
+      '<div class="row"><div class="label">气泡字号<small>12 – 22，聊天里的字</small></div>' +
+      '<div class="stepper"><button id="fontMinus">−</button><div class="num" id="fontNum">' + fontN + '</div><button id="fontPlus">+</button></div></div>' +
+      '<div class="row"><div class="label">头像大小<small>28 – 56，聊天气泡旁的头像</small></div>' +
+      '<div class="stepper"><button id="avaMinus">−</button><div class="num" id="avaNum">' + avaN + '</div><button id="avaPlus">+</button></div></div>' +
     '</div>' +
     '<div class="sec-title">页面背景（四个页面统一）</div>' +
     '<div class="sec">' + tabBgRow('背景（桌面 / 通讯录 / 发现 / 我 共用）', 'chat', k) + '</div>' +
@@ -5012,7 +5100,7 @@ function renderSkinPage() {
     '<div class="sec-title">图标风格</div>' +
     '<div class="sec"><div class="ico-grid">' + icoOpts + '</div></div>' +
     '<div class="sec" style="margin-top:14px"><div class="row tap" id="resetSkin"><div class="label" style="color:#E64340">恢复默认（中性灰 · 白色顶栏底栏）</div></div></div>' +
-    '<div class="note">没有预设皮肤了，颜色全部自己调；顶栏底栏透明磨砂，开夜间模式会一起变深。图标风格只改线条粗细与转角，不改布局。</div>';
+    '<div class="note">颜色只作用于当前这套（白天或夜间），切到另一套时互不影响。红包、发送键等强调色统一跟主题色。</div>';
 
   $$('[data-tbc]').forEach(inp => {
     inp.oninput = () => {
@@ -5042,34 +5130,38 @@ function renderSkinPage() {
     inp.oninput = () => {
       const key = inp.dataset.color;
       S.settings.skin[key] = inp.value;
-      /* 只在白天模式记一份白天配色；不要动 preset，否则夜间样式会被悄悄关掉 */
-      if (S.settings.skin.preset !== 'night') {
-        S.settings.skin.daySkin = Object.assign({}, S.settings.skin.daySkin || {}, { [key]: inp.value });
-        S.settings.skin.dayPreset = S.settings.skin.preset;
-      }
+      /* 改的是「当前这套」的配色，切到另一套时不受影响 */
+      skinSave();
       applySkin();
       const dot = inp.closest('.color-dot'); if (dot) dot.style.background = inp.value;
+      const smp = inp.closest('.color-row') && inp.closest('.color-row').querySelector('.ink-sample');
+      if (smp) smp.setAttribute('style', sampleStyle(inp.value));
     };
-    inp.onchange = async () => { await persistSettings(); renderSkinPage(); };
+    inp.onchange = async () => { await persistSettings(); };
   });
-  $('#swNight').onclick = async () => {
-    const k2 = S.settings.skin;
-    if (k2.preset === 'night') {
-      const d = k2.daySkin || SKINS.wechat;
-      Object.assign(k2, { preset: k2.dayPreset || 'wechat', accent: d.accent, myBubble: d.myBubble,
-        myInk: d.myInk || '#111111', taBubble: d.taBubble, taInk: d.taInk || '#111111',
-        bgColor: d.bgColor, navBg: d.navBg || '#FFFFFF' });
-    } else {
-      k2.daySkin = { accent: k2.accent, myBubble: k2.myBubble, myInk: k2.myInk,
-        taBubble: k2.taBubble, taInk: k2.taInk, bgColor: k2.bgColor, navBg: k2.navBg };
-      k2.dayPreset = k2.preset;
-      const n = SKINS.night;
-      Object.assign(k2, { preset: 'night', accent: n.accent, myBubble: n.myBubble, myInk: n.myInk,
-        taBubble: n.taBubble, taInk: n.taInk || '#FFFFFF', bgColor: n.bgColor, navBg: n.navBg });
-    }
-    await persistSettings(); applySkin(); renderSkinPage(); renderChatAll(true); renderDiscover(); renderMe();
-    toast(S.settings.skin.preset === 'night' ? '已开启夜间模式' : '已关闭夜间模式');
+  $$('#skinBody [data-mode]').forEach(function (b) {
+    b.onclick = async function () {
+      const want = b.dataset.mode;
+      if (want === skinMode()) return;
+      skinSave();
+      skinLoad(want);
+      await persistSettings(); applySkin(); renderSkinPage();
+      renderChatAll(true); renderDiscover(); renderMe();
+      toast(want === 'night' ? '已切到夜间配色' : '已切回白天配色');
+    };
+  });
+  const setFont = async function (d) {
+    S.settings.chatFont = clamp((Number(S.settings.chatFont) || 16) + d, 12, 22);
+    await persistSettings(); applySkin(); renderSkinPage(); renderChatAll(true);
   };
+  const setAva = async function (d) {
+    S.settings.avaSize = clamp((Number(S.settings.avaSize) || 40) + d * 2, 28, 56);
+    await persistSettings(); applySkin(); renderSkinPage(); renderChatAll(true);
+  };
+  if ($('#fontMinus')) $('#fontMinus').onclick = () => setFont(-1);
+  if ($('#fontPlus')) $('#fontPlus').onclick = () => setFont(1);
+  if ($('#avaMinus')) $('#avaMinus').onclick = () => setAva(-1);
+  if ($('#avaPlus')) $('#avaPlus').onclick = () => setAva(1);
   if ($('#resetInk')) $('#resetInk').onclick = async () => {
     delete S.settings.skin.ink;
     delete S.settings.skin.ink2;
@@ -5077,11 +5169,16 @@ function renderSkinPage() {
     toast('文字颜色已恢复默认');
   };
   $('#resetBubble').onclick = async () => {
-    const base = SKINS[S.settings.skin.preset === 'night' ? 'night' : (S.settings.skin.dayPreset || 'wechat')] || SKINS.wechat;
-    Object.assign(S.settings.skin, { myBubble: base.myBubble, myInk: base.myInk || '#111111',
-      taBubble: base.taBubble, taInk: base.taInk || (S.settings.skin.preset === 'night' ? '#FFFFFF' : '#111111') });
+    const mode = skinMode();
+    const base = mode === 'night' ? SKINS.night : (SKINS[S.settings.skin.dayPreset] || SKINS.wechat);
+    const kk = S.settings.skin;
+    kk.myBubble = base.myBubble;
+    kk.taBubble = base.taBubble;
+    kk.myInk = base.myInk || (mode === 'night' ? '#FFFFFF' : '#111111');
+    kk.taInk = base.taInk || (mode === 'night' ? '#FFFFFF' : '#111111');
+    skinSave();
     await persistSettings(); applySkin(); renderSkinPage(); renderChatAll(true);
-    toast('气泡颜色已恢复默认');
+    toast('这套的气泡颜色已恢复默认');
   };
   $('#setBg').onclick = () => $('#fileBg').click();
   if ($('#clearBg')) $('#clearBg').onclick = async () => {
@@ -5104,8 +5201,20 @@ function tabBgRow(label, id, k) {
     '<button class="tb-btn" data-tbc-clear="' + id + '">清除</button>' +
     '</div></div>';
 }
+/* 浅色文字在白色设置页里看不见：太亮就给示例文字垫一块深底 */
+function sampleStyle(val) {
+  let h = String(val || '#111111').replace('#', '');
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  const r = parseInt(h.slice(0, 2), 16) || 0, g = parseInt(h.slice(2, 4), 16) || 0, b = parseInt(h.slice(4, 6), 16) || 0;
+  const L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  let pad = '';
+  if (L > 0.62) pad = 'background:#5C6169;padding:2px 6px;border-radius:6px;';
+  else if (L < 0.42) pad = 'background:#E9EBEF;padding:2px 6px;border-radius:6px;';
+  return 'color:' + val + ';' + pad;
+}
 function colorRow(label, key, val) {
-  return '<div class="color-row"><div class="label">' + label + '</div>' +
+  return '<div class="color-row"><div class="label">' + label +
+    '<span class="ink-sample" style="' + sampleStyle(val) + '">Aa 示例文字，点右边色块换色</span></div>' +
     '<div class="color-dot" style="background:' + val + '"><input type="color" data-color="' + key + '" value="' + val + '"></div></div>';
 }
 
@@ -5346,8 +5455,7 @@ function renderReplyPage() {
     '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inStk" value="' + (s.stickerRate == null ? 5 : s.stickerRate) + '"><span>%</span></div></div>' +
     '<div class="row"><div class="label">发红包概率<small>对方回你时顺手发一个红包</small></div>' +
     '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inRed" value="' + (s.redRate == null ? 5 : s.redRate) + '"><span>%</span></div></div>' +
-    '<div class="row"><div class="label">红包用经典红色<small>关掉就跟着主题色走</small></div>' +
-    '<div class="stepper"><button id="rbTog">' + (s.redClassic ? '开' : '关') + '</button></div></div>' +
+
     '<div class="row"><div class="label">发问卷概率<small>对方回你时从他的题库里抽一份来问你</small></div>' +
     '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inSur" value="' + (s.surveyRate == null ? 5 : s.surveyRate) + '"><span>%</span></div></div>' +
     '<div class="row"><div class="label">问卷每次随机抽题<small>0 = 整份发出去；问卷自己设了数就按问卷的</small></div>' +
@@ -5462,11 +5570,6 @@ function renderReplyPage() {
     const el = $(sel); if (!el) return;
     el.onchange = async e => { S.settings[key] = clamp(parseInt(e.target.value, 10) || 0, 0, 100); await persistSettings(); refresh(); };
   });
-  if ($('#rbTog')) $('#rbTog').onclick = async () => {
-    S.settings.redClassic = !S.settings.redClassic;
-    await persistSettings(); applySkin(); refresh();
-    toast(S.settings.redClassic ? '红包改成经典红色' : '红包跟随主题色');
-  };
   if ($('#inSvPick')) $('#inSvPick').addEventListener('input', async e => {
     S.settings.surveyPick = clamp(parseInt(e.target.value, 10) || 0, 0, 30);
     await persistSettings();
