@@ -153,6 +153,10 @@ img{display:block}
 .swipe>.chat-item,.swipe>.cell{position:relative;z-index:2;background:#fff;transition:transform .2s ease;touch-action:pan-y}
 .swipe.pinned>.chat-item{background:#F1F1F1}
 .swipe.open>.chat-item,.swipe.open>.cell{transform:translateX(-76px)}
+.swipe.lswipe{background:transparent;overflow:hidden;border-radius:18px;margin-bottom:10px}
+.swipe.lswipe>.mb-card{position:relative;z-index:2;margin:0;transition:transform .2s ease;touch-action:pan-y}
+.swipe.lswipe.open>.mb-card{transform:translateX(-76px)}
+.swipe.lswipe>.swipe-del{border-radius:0;bottom:0}
 .swipe-del{position:absolute;right:0;top:0;bottom:0;width:76px;background:#FA5151;color:#fff;border:0;font-size:15px;z-index:1;opacity:0;pointer-events:none;transition:opacity .16s ease}
 .swipe.open>.swipe-del{opacity:1;pointer-events:auto}
 .swipe-del:active{background:#E04545}
@@ -235,6 +239,12 @@ img{display:block}
 .msgs::-webkit-scrollbar{width:0}
 
 .time-sep{text-align:center;font-size:11px;color:#a6a6a6;margin:10px 0 16px;letter-spacing:.3px}
+.chat-more{display:block;margin:6px auto 14px;padding:7px 14px;border:0;border-radius:999px;background:rgba(140,148,160,.14);color:#7d8794;font-size:11.5px;line-height:1;font-family:inherit}
+.chat-more:active{background:rgba(140,148,160,.24)}
+/* 长列表只排版可见部分，离屏内容不参与绘制 */
+.chat-item,.mo-card,.mb-card,.lswipe,.wx-row{content-visibility:auto;contain-intrinsic-size:auto 76px}
+/* 滚动时临时关掉毛玻璃：iPhone 上叠很多层 blur 是掉帧主因，停手 160ms 自动恢复 */
+body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.is-scroll .msgs *{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
 .msg{display:flex;gap:9px;margin-bottom:13px;align-items:flex-start;animation:pop .18s ease}
 @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .msg.me{flex-direction:row-reverse}
@@ -591,6 +601,7 @@ img{display:block}
 .modal .btns{display:flex;border-top:.5px solid var(--line-soft)}
 .modal .btns button{flex:1;padding:14px 6px;font-size:16px;color:#555}
 .modal .btns button.primary{color:var(--accent);font-weight:500}
+.modal .btns button.danger{color:#e0453f;font-weight:500}
 .modal .btns button+button{border-left:.5px solid var(--line-soft)}
 
 /* ============ 四个页面：顶栏 / 底栏透明磨砂 ============ */
@@ -745,6 +756,22 @@ body{
 [data-skin="night"] .ci-name,[data-skin="night"] .me-name,[data-skin="night"] .cell .lbl{color:#F0F0F2}
 [data-skin="night"] .list-sec{background:rgba(44,44,50,.66);border-color:rgba(255,255,255,.1)}
 [data-skin="night"] .page{background:linear-gradient(180deg,#1B1B1F 0%,#17171A 55%,#131316 100%);color:#EDEDED}
+
+/* ===== 自定义文字颜色（设过才覆盖） ===== */
+body[data-ink-on] .nav-name,
+body[data-ink-on] .me-name,
+body[data-ink-on] .ci-name,
+body[data-ink-on] .cell .lbl,
+body[data-ink-on] .row .label,
+body[data-ink-on] .card-text,
+body[data-ink-on] .sv-q,
+body[data-ink-on] .dc-text,
+body[data-ink-on] .list-note b{color:var(--ink,#111111)}
+body[data-ink-on] .cell .lbl .sub,
+body[data-ink-on] .row .label small,
+body[data-ink-on] .list-note,
+body[data-ink-on] .meta,
+body[data-ink-on] .r-sub{color:var(--ink-2,#8A9099)}
 
 /* ===== 夜间模式整体适配 ===== */
 [data-skin="night"] .chatdetail{background-image:none}
@@ -1756,6 +1783,7 @@ body[data-redbox="classic"][data-skin="night"] .xcard.red{background:linear-grad
 <style>
 /* ===== iPhone 密码锁屏（黑白 + 液态玻璃） ===== */
 .lock{position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;
+ visibility:hidden;
  padding:calc(30px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
  background:#fff;color:#000;overflow:hidden;
  font-family:var(--app-font,-apple-system,BlinkMacSystemFont,"SF Pro Text",ui-sans-serif,system-ui,"PingFang SC",sans-serif);
@@ -1764,7 +1792,10 @@ body[data-redbox="classic"][data-skin="night"] .xcard.red{background:linear-grad
  radial-gradient(46% 30% at 20% 12%,rgba(0,0,0,.055) 0%,transparent 68%),
  radial-gradient(40% 26% at 84% 26%,rgba(0,0,0,.045) 0%,transparent 70%),
  radial-gradient(52% 34% at 50% 96%,rgba(0,0,0,.04) 0%,transparent 72%)}
+.lock.show{visibility:visible;animation:lkIn .28s ease both}
+@keyframes lkIn{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:none}}
 .lock.hide{opacity:0;transform:scale(1.04);pointer-events:none}
+.lk-key{touch-action:manipulation}
 .lock > *{position:relative;z-index:1}
 .lk-mid{display:flex;flex-direction:column;align-items:center;margin-top:13vh}
 .lk-title{font-size:15px;letter-spacing:.6px;margin-bottom:16px;color:#000;font-weight:400}
@@ -2425,6 +2456,11 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloaded) return;
       reloaded = true;
+      /* 30 秒内只允许自动刷新一次，防止来回刷、顺带把锁屏刷出来 */
+      let last = 0;
+      try { last = Number(sessionStorage.getItem('swReloadAt') || 0); } catch (e) { }
+      if (Date.now() - last < 30000) return;
+      try { sessionStorage.setItem('swReloadAt', String(Date.now())); } catch (e) { }
       pwaHardReload();
     });
   });
@@ -2434,7 +2470,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v60';
+const APP_VER = 'v61';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2616,7 +2652,7 @@ const DEFAULT_SETTINGS = {
   stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5, redClassic: false,
   surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
   chatRad: 6, chatFont: 16, bubbleShape: 'round', bubbleCss: '', beautyPresets: [],
-  myPats: ['拍了拍{ta}', '拍了拍{ta}的小脑袋', '拍了拍{ta}的肩膀', '拍了拍{ta}并说了句想你', '拍了拍{ta}说该睡觉了'],
+  myPats: ['拍了拍{ta}'],
   notify: true, sysNotify: false, autoStatus: true,
   groupNames: { personal: '个人', group: '群聊' }, groupDel: {},
   taAutoOn: true, taAutoGapMin: 5, taAutoMinMin: 1, taAutoMaxMin: 5, taNextGapMin: 0, soundOn: true, taAutoTexts: '', taAutoAt: '', taAutoLast: '', feedBackfill: true,
@@ -2691,7 +2727,14 @@ function applySkin() {
   r.style.setProperty('--nav-bg', k.navBg || '#FFFFFF');
   r.style.setProperty('--bar-bg', k.navBg || '#FFFFFF');
   r.dataset.icons = k.iconStyle || 'standard';
-  r.dataset.skin = k.preset || 'wechat';
+  /* 只有确实是 night 才用夜间样式，其它一律回落到白天预设，避免状态错乱 */
+  const presetSafe = (k.preset === 'night') ? 'night' : (k.dayPreset || k.preset || 'wechat');
+  r.dataset.skin = presetSafe;
+  if (presetSafe !== k.preset) { k.preset = presetSafe; }
+  const inkOn = !!k.ink;
+  document.body.toggleAttribute('data-ink-on', inkOn);
+  if (k.ink) r.style.setProperty('--ink', k.ink);
+  if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
   document.body.dataset.redbox = S.settings.redClassic ? 'classic' : 'theme';
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
@@ -2773,10 +2816,10 @@ function msgNode(m) {
     '<span>' + esc(String(m.quote.text || '').slice(0, 42)) + '</span></div>' : '';
   if (m.kind === 'sticker') {
     const u = ASSET_URLS.get(m.assetId) || '';
-    inner = '<img class="sticker-msg" src="' + u + '" alt="表情">';
+    inner = '<img class="sticker-msg" loading="lazy" decoding="async" src="' + u + '" alt="表情">';
   } else if (m.kind === 'image') {
     const u = ASSET_URLS.get(m.assetId) || '';
-    inner = '<img class="msg-img" src="' + u + '" alt="图片">';
+    inner = '<img class="msg-img" loading="lazy" decoding="async" src="' + u + '" alt="图片">';
   } else if (m.kind === 'red') {
     inner = '<div class="xcard red" data-act="red">' +
       '<div class="xh"><div class="xi">' + svg('red', 'sm') + '</div><div style="min-width:0">' +
@@ -2821,20 +2864,55 @@ function timeSepNode(ts) {
   d.textContent = dayLabel(ts);
   return d;
 }
+/* 只渲染最近 CHAT_WINDOW 条，多了点顶部「查看更早」再往前放一批，避免长聊天卡顿 */
+const CHAT_WINDOW = 120;
+let chatWin = CHAT_WINDOW;
+/* 把当前会话的全部消息从库里补回来（首屏只读最近 60 条） */
+async function loadAllMessagesThisChat() {
+  const all = await dbAll('messages');
+  all.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+  S.messages = all.filter(function (m) { return !m.chatId || m.chatId === S.chatId; });
+  S._more = false;
+  await preloadAssets();
+  return S.messages.length;
+}
+function chatMoreNode(hidden, fromDb) {
+  const b = document.createElement('button');
+  b.className = 'chat-more';
+  b.textContent = fromDb ? '查看更早的消息' : ('查看更早的消息 · 还有 ' + hidden + ' 条');
+  b.onclick = async function () {
+    const box = msgsEl();
+    const h0 = box.scrollHeight;
+    if (fromDb) {
+      b.textContent = '正在读取…';
+      try { await loadAllMessagesThisChat(); } catch (e) { }
+      chatWin = S.messages.length;
+    } else {
+      chatWin += CHAT_WINDOW;
+    }
+    renderChatAll(true);
+    box.scrollTop = box.scrollTop + (box.scrollHeight - h0);
+  };
+  return b;
+}
 function renderChatAll(keepScroll) {
   quoteJumpBind();
   const box = msgsEl();
+  if (renderChatAll._cid !== S.chatId) { renderChatAll._cid = S.chatId; chatWin = CHAT_WINDOW; }
   const prevTop = box.scrollTop;
-  box.querySelectorAll('.msg,.time-sep,.empty').forEach(n => n.remove());
+  box.querySelectorAll('.msg,.time-sep,.empty,.chat-more').forEach(n => n.remove());
   if (!S.messages.length) {
     box.appendChild(emptyNode());
     return;
   }
+  const list = S.messages.filter(m => HIDE_KINDS.indexOf(m.kind) < 0);
+  const start = Math.max(0, list.length - chatWin);
   const frag = document.createDocumentFragment();
+  if (start > 0) frag.appendChild(chatMoreNode(start, false));
+  else if (S._more) frag.appendChild(chatMoreNode(0, true));
   let prev = null;
   let prevSide = null;
-  for (const m of S.messages) {
-    if (HIDE_KINDS.indexOf(m.kind) >= 0) continue;
+  for (const m of list.slice(start)) {
     const node = msgNode(m);
     if (!prev || m.ts - prev.ts > 30 * 60 * 1000) { frag.appendChild(timeSepNode(m.ts)); prevSide = null; }
     if (prevSide && prevSide === m.side && m.kind !== 'pat' && Math.abs((m.ts || 0) - ((prev && prev.ts) || 0)) <= 30 * 60 * 1000) node.classList.add('cont');
@@ -2917,31 +2995,25 @@ async function loadSettings() {
   }
 }
 async function seedDefaults() {
-  const chat = {
-    id: uid(), type: 'single', name: '小满', status: '在线，随时找我', avatar: null, members: [],
-    wxid: newWxid(),
-    replyCount: 1, fastestSec: 3, slowestSec: 120, slowestMin: 2, replyGroup: 'all', autoReply: true,
-    surveyFastSec: 6, surveySlowSec: 15,
-    ts: Date.now(), lastText: '', unread: 0
-  };
-  await dbPut('chats', chat);
-  S.chats = [chat];
-  S.chatId = chat.id;
-  S.settings.taName = chat.name;
-  S.settings.taStatus = chat.status;
-  S.settings.taAvatar = null;
-  const gid = uid();
-  await dbPut('groups', { id: gid, name: '日常', order: 1, chatId: chat.id });
-  const seeds = ['嗯嗯，我在。', '刚看到消息，怎么啦？', '好呀，听你的', '等我一下，马上回你', '哈哈哈，真的假的', '我今天也挺想你的'];
-  let i = 0;
-  for (const t of seeds) {
-    await dbPut('cards', { id: uid(), groupId: gid, chatId: chat.id, text: t, ts: Date.now() + (i++) });
-  }
+  /* 全新安装不内置任何联系人和字卡，完全空站，等用户自己加 */
+  delete S.settings.taName;
+  delete S.settings.taStatus;
+  delete S.settings.taAvatar;
   await kvSet('settings', S.settings);
 }
 async function loadAll() {
   S.chats = await dbAll('chats');
-  if (!S.chats.length) await bootstrapFirstChat();
+  /* 只有极老版本（单人版、存过 taName、且从没迁移过）才做一次迁移；迁移完就打标记，之后空站永远是空站 */
+  if (!S.chats.length && S.settings.taName) {
+    let migrated = false;
+    try { migrated = !!(await kvGet('singleTaMigrated')); } catch (e) { }
+    if (!migrated) {
+      await bootstrapFirstChat();
+      try { await kvSet('singleTaMigrated', 1); } catch (e) { }
+      delete S.settings.taName;
+    }
+  }
+  if (S.chats.length) { try { await kvSet('singleTaMigrated', 1); } catch (e) { } }
   /* 老版本把备注写进了 name：迁回「name = 昵称」，备注只留给聊天页 */
   for (const c of S.chats) {
     if (c.type === 'group') continue;
@@ -2961,6 +3033,7 @@ async function loadAll() {
     if (!st.chatId && firstChat) { st.chatId = firstChat; await dbPut('stickers', st); }
   }
   await ensureCardLibs();
+  await cleanBuiltinSeed();
   const svs = await kvGet('surveys');
   S.surveys = Array.isArray(svs) ? svs : [];
   const svsTa = await kvGet('surveys_ta');
@@ -2969,8 +3042,9 @@ async function loadAll() {
   if (mu && typeof mu === 'object') S.music = { tracks: Array.isArray(mu.tracks) ? mu.tracks : [], cur: typeof mu.cur === 'number' ? mu.cur : -1, loop: mu.loop || 'all', vol: mu.vol == null ? 1 : mu.vol, miniPos: (mu.miniPos && typeof mu.miniPos.x === 'number') ? mu.miniPos : null };
   const feed = await kvGet('feed');
   if (feed && typeof feed === 'object') S.feed = { posts: feed.posts || [], letters: feed.letters || [], favs: feed.favs || [], follows: feed.follows || [], hls: feed.hls || [], fans: feed.fans || 0, pending: Array.isArray(feed.pending) ? feed.pending : [], stat: feed.stat || { posts: null, fans: null, follows: null }, notifs: Array.isArray(feed.notifs) ? feed.notifs : [] };
-  const id = (S.chatId && S.chats.some(c => c.id === S.chatId)) ? S.chatId : S.chats[0].id;
-  await switchChat(id);
+  const id = (S.chatId && S.chats.some(c => c.id === S.chatId)) ? S.chatId : (S.chats[0] || {}).id;
+  if (id) await switchChat(id);
+  else { S.chatId = null; S.cards = []; S.cardGroups = []; }
 }
 /* 老版本（只有一个 TA）的数据升级成会话列表 */
 async function bootstrapFirstChat() {
@@ -3117,7 +3191,7 @@ async function sendCard(card) {
   closePanel();
 }
 async function sendImageFile(file) {
-  const blob = await compressImage(file, 1280, .86, false);
+  const blob = await compressImage(file, 1200, .8, false);
   const assetId = await saveAsset(blob);
   await pushMessage({ side: 'me', kind: 'image', assetId });
 }
@@ -3174,24 +3248,55 @@ function cardsOfKind(kind) {
   const map = {}; S.cardGroups.forEach(g => { map[g.id] = groupKind(g); });
   return S.cards.filter(c => (map[c.groupId] || 'chat') === kind);
 }
-async function ensureCardLibs() {
-  for (const c of S.chats) {
-    const gs = S.allGroups.filter(g => g.chatId === c.id);
-    let order = gs.reduce((a, g) => Math.max(a, g.order || 0), 0);
-    const needs = [];
-    if (!gs.some(g => g.name === '聊天字卡')) needs.push({ name: '聊天字卡', kind: 'chat', seeds: LIB_CHAT });
-    if (!gs.some(g => g.kind === 'pat' || g.name === '拍一拍')) needs.push({ name: '拍一拍', kind: 'pat', seeds: LIB_PAT });
-    if (!gs.some(g => g.kind === 'status' || g.name === '状态')) needs.push({ name: '状态', kind: 'status', seeds: LIB_STATUS });
-    for (const n of needs) {
-      const g = { id: uid(), name: n.name, kind: n.kind, order: ++order, chatId: c.id };
-      await dbPut('groups', g); S.allGroups.push(g);
-      let i = 0;
-      for (const t of n.seeds) {
-        const card = { id: uid(), groupId: g.id, chatId: c.id, text: t, ts: Date.now() + (i++) };
-        await dbPut('cards', card); S.allCards.push(card);
+const SEED_CHAT_NAME = '小满';
+const SEED_CARDS = ['嗯嗯，我在。', '刚看到消息，怎么啦？', '好呀，听你的', '等我一下，马上回你', '哈哈哈，真的假的', '我今天也挺想你的'];
+const SEED_GROUPS = {
+  '聊天字卡': ['在的', '怎么啦', '刚在忙，现在看到啦', '好呀，听你的', '嗯嗯，我在。', '等我一下，马上回你', '晚安', '嗯嗯', '你说', '哈哈哈'],
+  '日常': SEED_CARDS
+};
+/* 清掉旧版本内置进来的示例字卡 / 示例会话。只按「文案与旧内置完全一致」判定，不碰用户自己写的东西 */
+async function cleanBuiltinSeed() {
+  try {
+    const norm = t => String(t == null ? '' : t).replace(/^\s+|\s+$/g, '');
+    const isSeedText = t => SEED_CARDS.indexOf(norm(t)) >= 0;
+    const kill = [];
+    for (const c of S.allCards.slice()) {
+      if (!isSeedText(c.text)) continue;
+      kill.push(c);   /* 内置那 6 句，藏在哪个分组都清掉 */
+    }
+    for (const c of kill) {
+      await dbDel('cards', c.id);
+      S.allCards = S.allCards.filter(x => x.id !== c.id);
+    }
+    /* 旧版还给每个会话自动铺过「聊天字卡」组，里面全是内置文案：整组删掉 */
+    for (const g of S.allGroups.slice()) {
+      if (g.name !== '聊天字卡') continue;
+      const cs = S.allCards.filter(x => x.groupId === g.id);
+      if (cs.length && cs.every(x => SEED_GROUPS['聊天字卡'].indexOf(norm(x.text)) >= 0)) {
+        for (const x of cs) { await dbDel('cards', x.id); }
+        S.allCards = S.allCards.filter(x => x.groupId !== g.id);
+        await dbDel('groups', g.id);
+        S.allGroups = S.allGroups.filter(x => x.id !== g.id);
       }
     }
-  }
+    /* 一条消息都没有、名字还是内置那个的会话，直接清掉 */
+    let msgs = [];
+    try { msgs = await dbAll('messages'); } catch (e) { }
+    for (const c of S.chats.slice()) {
+      const nm = norm(c.name) || norm(c.nick);
+      if (nm !== SEED_CHAT_NAME) continue;
+      if (msgs.some(m => m.chatId === c.id && m.side === 'me')) continue;   /* 你自己说过话的会话不动 */
+      const gs = S.allGroups.filter(x => x.chatId === c.id);
+      for (const x of S.allCards.filter(x => x.chatId === c.id)) await dbDel('cards', x.id);
+      for (const g of gs) await dbDel('groups', g.id);
+      await dbDel('chats', c.id);
+      S.allCards = S.allCards.filter(x => x.chatId !== c.id);
+      S.allGroups = S.allGroups.filter(x => x.chatId !== c.id);
+      S.chats = S.chats.filter(x => x.id !== c.id);
+    }
+  } catch (e) { }
+}
+async function ensureCardLibs() {
   S.cards = S.allCards.filter(x => x.chatId === S.chatId);
   S.cardGroups = S.allGroups.filter(g => g.chatId === S.chatId);
 }
@@ -3241,7 +3346,7 @@ function patPool() {
   const gs = S.cardGroups.filter(g => g.kind === 'pat');
   const ids = gs.map(g => g.id);
   const pool = S.cards.filter(c => ids.indexOf(c.groupId) >= 0).map(c => c.text);
-  return pool.length ? pool : LIB_PAT;
+  return pool;   /* 没写拍一拍字卡就不硬塞内置文案 */
 }
 async function patTa(tpl) {
   const c = currentChat(); if (!c) return;
@@ -4127,7 +4232,7 @@ function modalChoose({ title, desc, options }) {
     btns.appendChild(cancel);
     options.forEach(o => {
       const b = document.createElement('button');
-      b.className = o.primary ? 'primary' : '';
+      b.className = (o.primary ? 'primary ' : '') + (o.danger ? 'danger' : '');
       b.textContent = o.label;
       b.onclick = () => { modal.classList.remove('open'); resolve(o.value); };
       btns.appendChild(b);
@@ -4734,7 +4839,7 @@ async function importStickerFiles(files) {
   let ok = 0;
   for (const f of Array.from(files)) {
     try {
-      const blob = await compressImage(f, 512, .9, true);
+      const blob = await compressImage(f, 480, .86, true);
       const assetId = await saveAsset(blob);
       const st = { id: uid(), assetId, ts: Date.now() + ok, owner: S.ui.stickerOwner === 'ta' ? 'ta' : 'me', chatId: S.chatId };
       await dbPut('stickers', st);
@@ -4892,6 +4997,9 @@ function renderSkinPage() {
     colorRow('我的气泡', 'myBubble', k.myBubble) +
     colorRow('对方气泡', 'taBubble', k.taBubble) +
     colorRow('聊天背景色', 'bgColor', k.bgColor) +
+    colorRow('文字颜色（标题 / 列表 / 正文）', 'ink', k.ink || '#111111') +
+    colorRow('次要文字颜色（说明 / 时间）', 'ink2', k.ink2 || '#8A9099') +
+    '<div class="row tap" id="resetInk"><div class="label">恢复默认文字颜色</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' +
     '<div class="row tap" id="resetBubble"><div class="label">恢复默认气泡颜色</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' +
     '</div>' +
     '<div class="sec-title">页面背景（四个页面统一）</div>' +
@@ -4934,7 +5042,11 @@ function renderSkinPage() {
     inp.oninput = () => {
       const key = inp.dataset.color;
       S.settings.skin[key] = inp.value;
-      S.settings.skin.preset = 'custom';
+      /* 只在白天模式记一份白天配色；不要动 preset，否则夜间样式会被悄悄关掉 */
+      if (S.settings.skin.preset !== 'night') {
+        S.settings.skin.daySkin = Object.assign({}, S.settings.skin.daySkin || {}, { [key]: inp.value });
+        S.settings.skin.dayPreset = S.settings.skin.preset;
+      }
       applySkin();
       const dot = inp.closest('.color-dot'); if (dot) dot.style.background = inp.value;
     };
@@ -4957,6 +5069,12 @@ function renderSkinPage() {
     }
     await persistSettings(); applySkin(); renderSkinPage(); renderChatAll(true); renderDiscover(); renderMe();
     toast(S.settings.skin.preset === 'night' ? '已开启夜间模式' : '已关闭夜间模式');
+  };
+  if ($('#resetInk')) $('#resetInk').onclick = async () => {
+    delete S.settings.skin.ink;
+    delete S.settings.skin.ink2;
+    await persistSettings(); applySkin(); renderSkinPage();
+    toast('文字颜色已恢复默认');
   };
   $('#resetBubble').onclick = async () => {
     const base = SKINS[S.settings.skin.preset === 'night' ? 'night' : (S.settings.skin.dayPreset || 'wechat')] || SKINS.wechat;
@@ -5612,6 +5730,16 @@ function refreshSendState() {
 }
 
 function bindUI() {
+  /* 滚动期临时摘掉毛玻璃，手指停 160ms 再挂回去（省 iPhone 的 GPU） */
+  if (!bindUI._scrollBlur) {
+    bindUI._scrollBlur = true;
+    let sTimer = 0;
+    document.addEventListener('scroll', function () {
+      if (!document.body.classList.contains('is-scroll')) document.body.classList.add('is-scroll');
+      clearTimeout(sTimer);
+      sTimer = setTimeout(function () { document.body.classList.remove('is-scroll'); }, 160);
+    }, { passive: true, capture: true });
+  }
   ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
     document.addEventListener(ev, unlockAudio, { once: true, passive: true });
   });
@@ -5739,7 +5867,7 @@ function bindUI() {
     e.target.value = '';
     if (!f) return;
     try {
-      const blob = await compressImage(f, 1280, .86, false);
+      const blob = await compressImage(f, 1200, .8, false);
       const id = await saveAsset(blob);
       S.ui.postImg = id;
       const pv = $('#fdPreview');
@@ -5758,7 +5886,7 @@ function bindUI() {
     if (!f) return;
     if (!f) return;
     try {
-      const blob = await compressImage(f, 400, .9, true);
+      const blob = await compressImage(f, 420, .86, true);
       const id = await saveAsset(blob);
       if (S.ui.profileWho === 'me') S.settings.myAvatar = id; else S.settings.taAvatar = id;
       await persistSettings();
@@ -5773,7 +5901,7 @@ function bindUI() {
     e.target.value = '';
     if (!f) return;
     try {
-      const blob = await compressImage(f, 900, .86, false);
+      const blob = await compressImage(f, 900, .8, false);
       const id = await saveAsset(blob);
       const idx = clamp(parseInt(S.ui.mePhotoIdx, 10) || 0, 0, 2);
       const next = (Array.isArray(S.settings.myPhotos) ? S.settings.myPhotos.slice() : []);
@@ -5802,7 +5930,7 @@ function bindUI() {
     e.target.value = '';
     if (!f) return;
     try {
-      const blob = await compressImage(f, 600, .9, true);
+      const blob = await compressImage(f, 560, .86, true);
       const id = await saveAsset(blob);
       S.settings.dayPhoto = id;
       await persistSettings();
@@ -5833,7 +5961,7 @@ function bindUI() {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
     try {
-      const blob = await compressImage(f, 1400, .82, false);
+      const blob = await compressImage(f, 1200, .8, false);
       const id = await saveAsset(blob);
       S.settings.skin.bgAsset = id;
       await persistSettings(); applySkin(); renderSkinPage();
@@ -5846,7 +5974,7 @@ function bindUI() {
     if (!f) return;
     const id = S.ui.tabBgTarget || 'chat';
     try {
-      const blob = await compressImage(f, 1400, .82, false);
+      const blob = await compressImage(f, 1200, .8, false);
       const aid = await saveAsset(blob);
       S.settings.skin.tabBg = S.settings.skin.tabBg || {};
       S.settings.skin.tabBg[id] = S.settings.skin.tabBg[id] || { color: '', asset: null };
@@ -5862,7 +5990,7 @@ function bindUI() {
     const c = S.chats.find(x => x.id === S.ui.groupAvaId) || currentChat();
     if (!c || c.type !== 'group') return toast('请先在群聊详情里设置');
     try {
-      const blob = await compressImage(f, 420, .9, true);
+      const blob = await compressImage(f, 420, .86, true);
       c.avatar = await saveAsset(blob);
       await dbPut('chats', c);
       renderChatInfo(); renderChatList();
@@ -5876,7 +6004,7 @@ function bindUI() {
     const c = currentChat();
     if (!c) return;
     try {
-      const blob = await compressImage(f, 1400, .82, false);
+      const blob = await compressImage(f, 1200, .8, false);
       const id = await saveAsset(blob);
       c.bgAsset = id;
       await dbPut('chats', c);
@@ -6266,6 +6394,9 @@ function paintDayCard() {
   if (!box) return;
   const s = S.settings;
   const c = currentChat();
+  /* 没有联系人的空站不显示今日字卡（否则会露出「还没有字卡 / @TA」的空壳） */
+  if (!c) { box.style.display = 'none'; return; }
+  box.style.display = '';
   const taName = (c && c.name) || s.taName || 'TA';
   const taWx = (c && c.wxid) || s.taWxid || '—';
   const cardTop = (c && c.dayCardText) || '还没有字卡';
@@ -7344,6 +7475,13 @@ async function taSayTo(chatId, text) {
       m.text = n > 1 ? joinCards(picked) : picked[0];
     }
   }
+  /* 兜底：没传文案就从他自己的字卡里抽一句，别发个空气泡出去 */
+  if (!String(m.text || '').trim()) {
+    const pool2 = (S.allCards || []).filter(function (c) { return !c.chatId || c.chatId === chatId; });
+    if (!pool2.length) return;
+    m.text = pool2[Math.floor(Math.random() * pool2.length)].text || '';
+    if (!m.text.trim()) return;
+  }
   await dbPut('messages', m);
   const mcOpen = !!(document.getElementById('miniChat') && document.getElementById('miniChat').classList.contains('show'));
   const viewing = S.chatId === chat.id && $('#vChat') && $('#vChat').classList.contains('show');
@@ -7382,7 +7520,8 @@ async function taChatTick() {
   if (!chats.length) return;
   const custom = String((s.taAutoTexts || '')).split('\n').map(x => x.trim()).filter(Boolean);
   const pool = custom.length ? custom : taTextPool();
-  const arr = pool && pool.length ? pool : LIB_CHAT;
+  const arr = pool || [];
+  /* 没有字卡就不主动发，不再用内置示例兜底 */
   if (!arr.length) return;
   const pick = function () { return arr[Math.floor(Math.random() * arr.length)]; };
   /* 到点定时发：发给最近有动静的那个会话 */
@@ -7684,7 +7823,7 @@ function renderLetters() {
       const isMe = l.side === 'me';
       const who = letterName('ta', l);
       const title = isMe ? ('我 寄给 ' + who) : (who + ' 寄来一封信');
-      return '<button class="mb-card' + (letterUnread(l) ? ' unread' : '') + '" data-l="' + l.id + '">' +
+      return '<div class="swipe lswipe"><button class="mb-card' + (letterUnread(l) ? ' unread' : '') + '" data-l="' + l.id + '">' +
         (letterUnread(l) ? '<span class="mb-dot"></span>' : '') +
         letterAvaHTML(l.side, 'mb-ava', l) +
         '<div class="mb-rmain">' +
@@ -7693,15 +7832,31 @@ function renderLetters() {
           '<div class="mb-rtime">' + listTime(l.ts) + '</div>' +
         '</div>' +
         (reps.length ? '<span class="mb-rcnt">' + reps.length + ' 回</span>' : '') +
-      '</button>';
+      '</button><button class="swipe-del" data-ldel="' + l.id + '">删除</button></div>';
     }).join('');
   }
   html += '</div><button class="mb-fab" id="mbWrite">' + svg('plus') + '</button>';
   body.innerHTML = html;
 
   $$('#letterBody [data-l]').forEach(function (el) {
-    el.onclick = function () { openLetter(el.dataset.l); };
+    el.onclick = function () {
+      const w = el.closest('.swipe');
+      if (w && w.classList.contains('open')) { w.classList.remove('open'); return; }
+      openLetter(el.dataset.l);
+    };
   });
+  $$('#letterBody [data-ldel]').forEach(function (b) {
+    b.onclick = async function (e) {
+      e.stopPropagation();
+      const w = b.closest('.swipe'); if (w) w.classList.remove('open');
+      const ok = await modalChoose({ title: '删除这封信？', desc: '连同里面的回信一起删掉，删了找不回来。', options: [{ label: '删除', value: true, danger: true }] });
+      if (!ok) return;
+      S.feed.letters = (S.feed.letters || []).filter(function (x) { return x.id !== b.dataset.ldel; });
+      await saveFeed(); renderLetters(); renderDiscover();
+      toast('已删除');
+    };
+  });
+  try { bindSwipe($('#letterBody'), '.mb-card'); } catch (e) { }
   $$('#letterBody [data-to]').forEach(function (el) {
     el.onclick = function () { S.ui.letterTo = el.dataset.to; renderLetterNew(); openPage('pageLetterNew'); };
   });
@@ -7765,6 +7920,8 @@ let letterPosting = false;
 /* 按设置在后台“到点就写”：不是每次开信箱才检查，久没打开会把该到的信补上 */
 async function maybeLetter(silent) {
   if (letterPosting) return;
+  /* 没有联系人就没有「TA」，不主动写信 */
+  if (!(S.chats || []).length) return;
   const cfg = lettersCfg();
   const now = Date.now();
   const all = S.feed.letters || [];
@@ -8189,13 +8346,6 @@ async function addFriend() {
   };
   await dbPut('chats', chat);
   S.chats.push(chat);
-  const gid = uid();
-  await dbPut('groups', { id: gid, name: '日常', order: 1, chatId: chat.id });
-  const seeds = ['在的在的', '刚看到你消息', '怎么啦？', '嗯嗯，你说'];
-  let i = 0;
-  for (const t of seeds) {
-    await dbPut('cards', { id: uid(), groupId: gid, chatId: chat.id, text: t, ts: Date.now() + (i++) });
-  }
   const [cards, groups] = await Promise.all([dbAll('cards'), dbAll('groups')]);
   S.allCards = cards.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   S.allGroups = groups.sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -8297,7 +8447,12 @@ async function deleteChatData(id) {
   S.allCards = S.allCards.filter(function (c) { return c.chatId !== id; });
   S.allGroups = S.allGroups.filter(function (g) { return g.chatId !== id; });
   if (!S.chats.length) {
-    await bootstrapFirstChat();
+    /* 删掉最后一个联系人后就是空站，不再自动造一个内置的「TA」出来 */
+    S.chatId = null; S.messages = []; S.cards = []; S.cardGroups = [];
+    try { closeChat(); } catch (e) { }
+    renderChatList(); refreshViews(); paintDayCard();
+    toast('已删除');
+    return;
   }
   const next = S.chats[0];
   await switchChat(next.id);
@@ -8333,38 +8488,64 @@ async function doSearch(q) {
   const body = $('#searchBody');
   if (!q) { body.innerHTML = '<div class="empty-line">输入关键词，搜索你们聊过的内容</div>'; return; }
   const all = await dbAll('messages');
-  const res = all.filter(function (m) { return (!m.chatId || m.chatId === S.chatId) && (m.text || '').toLowerCase().indexOf(q.toLowerCase()) >= 0; })
+  const ql = q.toLowerCase();
+  const chatOf = function (m) { return (S.chats || []).filter(function (c) { return c.id === m.chatId; })[0]; };
+  const res = all.filter(function (m) { return (m.text || '').toLowerCase().indexOf(ql) >= 0; })
     .sort(function (a, b) { return b.ts - a.ts; }).slice(0, 100);
-  if (!res.length) { body.innerHTML = '<div class="empty-line">没有找到包含「' + esc(q) + '」的消息</div>'; return; }
-  body.innerHTML = '<div class="tip">找到 ' + res.length + ' 条</div>' + res.map(function (m) {
+  /* 联系人名字也参与搜索：点一下直接进那个会话 */
+  const hitChats = (S.chats || []).filter(function (c) { return (c.name || '').toLowerCase().indexOf(ql) >= 0; });
+  if (!res.length && !hitChats.length) { body.innerHTML = '<div class="empty-line">没有找到包含「' + esc(q) + '」的消息</div>'; return; }
+  body.innerHTML =
+    (hitChats.length ? '<div class="tip">联系人</div>' + hitChats.map(function (c) {
+      return '<button class="sr-item" data-chat="' + c.id + '">' +
+        '<span class="ci-ava" style="width:28px;height:28px;flex:0 0 28px;border-radius:5px;background:' + avaGrad(c.name) + '">' + avatarInner(c.avatar, c.name) + '</span>' +
+        '<span style="flex:1;min-width:0"><span class="sr-txt">' + hl(c.name, q) + '</span>' +
+        '<span class="sr-time" style="display:block">' + (c.type === 'group' ? '群聊' : '联系人') + '</span></span></button>';
+    }).join('') : '') +
+    (res.length ? '<div class="tip">找到 ' + res.length + ' 条</div>' + res.map(function (m) {
+    const cc = chatOf(m);
     return '<button class="sr-item" data-id="' + m.id + '">' +
       '<span class="sr-side ' + (m.side === 'ta' ? 'ta' : '') + '"></span>' +
       '<span style="flex:1;min-width:0"><span class="sr-txt">' + hl(m.text, q) + '</span>' +
-      '<span class="sr-time" style="display:block">' + (m.side === 'me' ? '我' : esc(m.memberName || S.settings.taName || 'TA')) + ' · ' + dayLabel(m.ts) + '</span></span></button>';
-  }).join('');
-  $$('#searchBody .sr-item').forEach(function (b) { b.onclick = function () { jumpToMessage(b.dataset.id); }; });
+      '<span class="sr-time" style="display:block">' + (cc ? esc(cc.name) + ' · ' : '') + (m.memberName ? esc(m.memberName) : (m.side === 'me' ? '我' : 'TA')) + ' · ' + dayLabel(m.ts) + '</span></span></button>';
+  }).join('') : '');
+  $$('#searchBody .sr-item').forEach(function (b) {
+    b.onclick = function () {
+      if (b.dataset.chat) { backAllPages(); openChat(b.dataset.chat); return; }
+      jumpToMessage(b.dataset.id);
+    };
+  });
 }
 async function jumpToMessage(id) {
   const all = await dbAll('messages');
   all.sort(function (a, b) { return a.ts - b.ts; });
-  S.messages = all.filter(function (m) { return !m.chatId || m.chatId === S.chatId; });
-  renderChatAll();
+  /* 命中的消息可能在别的会话里，先切过去 */
+  const tgt = all.filter(function (m) { return m.id === id; })[0];
+  if (tgt && tgt.chatId && tgt.chatId !== S.chatId && S.chats.some(function (c) { return c.id === tgt.chatId; })) {
+    await switchChat(tgt.chatId);
+  }
   backAllPages();
-  openChat();
-  setTimeout(function () {
-    const box = msgsEl();
-    const node = box.querySelector('.msg[data-id="' + id + '"]');
-    if (node) {
-      const nr = node.getBoundingClientRect(), br = box.getBoundingClientRect();
-      box.scrollTop += (nr.top - br.top) - Math.max(0, (box.clientHeight - nr.height) / 2);
-      node.classList.add('flash');
-      setTimeout(function () { node.classList.remove('flash'); }, 1500);
-    }
-    const app = $('#app'); if (app) app.scrollTop = 0;
-    const views = $('#views'); if (views) views.scrollTop = 0;
-  }, 200);
+  await openChat();                       /* 平时只读最近 60 条，够快 */
+  await new Promise(function (r) { setTimeout(r, 120); });
+  S.messages = all.filter(function (m) { return !m.chatId || m.chatId === S.chatId; });
+  S._more = false;
+  await preloadAssets();
+  const list = S.messages.filter(function (m) { return HIDE_KINDS.indexOf(m.kind) < 0; });
+  const idx = list.findIndex(function (m) { return m.id === id; });
+  /* 目标在很早的位置就把窗口撑到能包含它，否则跳过去也看不到 */
+  chatWin = idx >= 0 ? Math.max(CHAT_WINDOW, list.length - idx + 10) : CHAT_WINDOW;
+  renderChatAll();
+  const box = msgsEl();
+  const node = box.querySelector('.msg[data-id="' + id + '"]');
+  if (node) {
+    const nr = node.getBoundingClientRect(), br = box.getBoundingClientRect();
+    box.scrollTop += (nr.top - br.top) - Math.max(0, (box.clientHeight - nr.height) / 2);
+    node.classList.add('flash');
+    setTimeout(function () { node.classList.remove('flash'); }, 1500);
+  }
+  const app = $('#app'); if (app) app.scrollTop = 0;
+  const views = $('#views'); if (views) views.scrollTop = 0;
 }
-
 /* =========================================================
    20.5 新消息弹窗 / 双击小窗 / 他的状态自动换
    ========================================================= */
@@ -8451,6 +8632,31 @@ function renderLockCfg() {
   if (see) see.onclick = function () { backAllPages(); lockNow(); };
 }
 const LOCK_KEY = 'wx_unlocked_v1';
+/* 已解锁标记同时写 localStorage 和 IndexedDB：浏览器清缓存/隐私模式清了 localStorage 也不会每次重载又蹦密码页 */
+function lockMarkOn() {
+  try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { }
+  try { kvSet('lockUnlocked', 1); } catch (e) { }
+}
+function lockMarkOff() {
+  try { localStorage.removeItem(LOCK_KEY); } catch (e) { }
+  try { kvSet('lockUnlocked', 0); } catch (e) { }
+}
+async function lockSeenOnce() {
+  try { if (localStorage.getItem(LOCK_KEY + '_seen') === '1') return true; } catch (e) { }
+  try { if (!db) await openDB(); return (await kvGet('lockSeen')) === 1; } catch (e) { return false; }
+}
+function lockMarkSeen() {
+  try { localStorage.setItem(LOCK_KEY + '_seen', '1'); } catch (e) { }
+  try { kvSet('lockSeen', 1); } catch (e) { }
+}
+async function lockMarkRead() {
+  try { if (localStorage.getItem(LOCK_KEY) === '1') return true; } catch (e) { }
+  try {
+    if (!db) await openDB();          /* lockInit 早于 openDB，先把库打开再问 */
+    const v = await kvGet('lockUnlocked');
+    return v === 1 || v === '1';
+  } catch (e) { return false; }
+}
 let lkBuf = '';
 function lkPaint() {
   const ds = document.querySelectorAll('#lkDots .lk-dot');
@@ -8464,7 +8670,7 @@ function lkKey(k) {
   lkPaint();
   if (lkBuf.length !== LOCK_CODE.length) return;
   if (lkBuf === LOCK_CODE) {
-    try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { }
+    lockMarkOn(); lockMarkSeen();
     el.classList.add('hide');
     setTimeout(function () { el.style.display = 'none'; }, 340);
     try { unlockAudio(); } catch (e) { }
@@ -8477,8 +8683,8 @@ function lkKey(k) {
 function lockNow() {
   const el = document.getElementById('lockScreen');
   if (!el) return;
-  try { localStorage.removeItem(LOCK_KEY); } catch (e) { }
-  lkBuf = ''; el.style.display = 'flex';
+  lockMarkOff();
+  lkBuf = ''; el.style.display = 'flex'; el.classList.add('show');
   requestAnimationFrame(function () { el.classList.remove('hide'); });
   lkPaint();
 }
@@ -8494,18 +8700,39 @@ function lockInit() {
       if (k[0] === '⌫') return '<button class="lk-key lk-del" data-k="⌫"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.2h13.2a2.2 2.2 0 0 1 2.2 2.2v11.2a2.2 2.2 0 0 1-2.2 2.2H9L1.6 10z"/><path d="M12.6 7.2l5.6 5.6M18.2 7.2l-5.6 5.6"/></svg></button>';
       return '<button class="lk-key" data-k="' + k[0] + '">' + k[0] + (k[1] ? '<span>' + k[1] + '</span>' : '') + '</button>';
     }).join('');
-    pad.addEventListener('click', function (e) {
+    const hitKey = function (e) {
       const b = e.target.closest ? e.target.closest('.lk-key') : null;
       if (!b || !b.dataset.k) return;
+      e.preventDefault();
       lkKey(b.dataset.k);
-    });
+    };
+    pad.addEventListener('pointerdown', hitKey, { passive: false });
+    /* 老内核不支持 pointerdown 时退回 click */
+    if (!window.PointerEvent) pad.addEventListener('click', hitKey);
   }
   if (document.getElementById('lkEmg')) document.getElementById('lkEmg').onclick = function () { toast('没有可用的紧急联系人'); };
   if (document.getElementById('lkCancel')) document.getElementById('lkCancel').onclick = function () { toast('需要密码才能进入'); };
   let done = false;
-  try { done = localStorage.getItem(LOCK_KEY) === '1'; } catch (e) { }
+  try { done = localStorage.getItem(LOCK_KEY) === '1' || localStorage.getItem(LOCK_KEY + '_seen') === '1'; } catch (e) { }
   if (done) { el.style.display = 'none'; return; }
-  el.style.display = 'flex';
+  /* localStorage 里没有，再问一次 IndexedDB（可能只是被清了缓存） */
+  if (lockMarkRead) {
+    Promise.all([lockMarkRead(), lockSeenOnce()]).then(function (rs) {
+      const ok = rs[0] || rs[1];
+      if (ok) {
+        try { localStorage.setItem(LOCK_KEY + '_seen', '1'); } catch (e) { }
+        try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { }
+        el.style.display = 'none';
+      } else {
+        el.style.display = 'flex';
+        requestAnimationFrame(function () { el.classList.add('show'); });
+      }
+    }).catch(function () {
+      el.style.display = 'flex'; el.classList.add('show');
+    });
+  } else {
+    el.style.display = 'flex'; el.classList.add('show');
+  }
   lkPaint();
   document.addEventListener('keydown', function (ev) {
     if (el.style.display === 'none') return;
