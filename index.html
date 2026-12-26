@@ -28,6 +28,8 @@
   --rad:6px;
   --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);
+  --nav-glass:rgba(255,255,255,.55);
+  --nav-solid:#FFFFFF;
 }
 [data-icons="thin"]{--ico-w:1.35}
 [data-icons="standard"]{--ico-w:1.9}
@@ -348,12 +350,9 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
 }
 /* 聊天页顶栏也压到更透的一档，和四个切换页同一套玻璃 */
 #vChat > .nav, .chatdetail > .nav{
-  background: rgba(255,255,255,.30) !important;
+  background: var(--nav-glass) !important;   /* 和四个切换页、状态栏同一层玻璃 */
   -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
   backdrop-filter: blur(26px) saturate(180%) !important;
-}
-[data-skin="night"] #vChat > .nav, [data-skin="night"] .chatdetail > .nav{
-  background: rgba(22,22,26,.40) !important;
 }
 /* 背景图已经画在聊天页上，消息区不要再盖一层 */
 #msgs.hasbg, .chatdetail .msgs.hasbg{background-color:transparent !important}
@@ -655,9 +654,14 @@ body.booted .tv-body{opacity:1;transition:opacity .18s ease}
 .modal .btns button+button{border-left:.5px solid var(--line-soft)}
 
 /* ============ 四个页面：顶栏 / 底栏透明磨砂 ============ */
+.nav::before{
+  content:'';position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);
+  background:var(--nav-solid);pointer-events:none;
+}
 .tabview > .nav{
-  background:transparent;
-  backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
+  /* 和电量/时间那条状态栏同一层白玻璃：上面 flat theme-color、下面 55% 白 + 磨砂，肉眼看是一整块 */
+  background:var(--nav-glass);
+  backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);
   border-bottom:.5px solid rgba(0,0,0,.06);
 }
 .tabbar{
@@ -665,9 +669,8 @@ body.booted .tv-body{opacity:1;transition:opacity .18s ease}
   backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
   border-top:.5px solid rgba(0,0,0,.06);
 }
-[data-skin="night"] .tabview > .nav,[data-skin="night"] .tabbar{
-  background:transparent;border-color:rgba(255,255,255,.10);
-}
+[data-skin="night"] .tabview > .nav{background:var(--nav-glass);border-color:rgba(255,255,255,.10)}
+[data-skin="night"] .tabbar{border-color:rgba(255,255,255,.10)}
 [data-skin="night"] .tabview,[data-skin="night"] .tabview > .nav .nav-name{color:#F2F2F2}
 [data-skin="night"] .tabbar .tab{color:#9aa0aa}
 
@@ -700,14 +703,15 @@ body{
 }
 /* 顶栏 / 底栏 / 输入栏：完全透明，只留磨砂 */
 .nav,.page .nav,.tabview > .nav,.chatdetail .nav,.inputbar,.page-foot,.panel{
-  background:transparent !important;
-  backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
+  /* 原来是全透明，状态栏那条是实的 theme-color，两者一眼能看出两截；现在统一成同一层玻璃色 */
+  background:var(--nav-glass) !important;
+  backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);
   border-color:rgba(0,0,0,.06) !important;
   box-shadow:none;
 }
 .tabbar{
-  background:transparent !important;
-  backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
+  background:var(--nav-glass) !important;
+  backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);
   border-color:rgba(0,0,0,.06) !important;
 }
 [data-skin="night"] body{
@@ -717,7 +721,7 @@ body{
     linear-gradient(180deg,#17171B 0%,#121216 100%);
 }
 [data-skin="night"] .nav,[data-skin="night"] .tabbar,[data-skin="night"] .inputbar,
-[data-skin="night"] .panel,[data-skin="night"] .page-foot{background:transparent !important}
+[data-skin="night"] .panel,[data-skin="night"] .page-foot{background:var(--nav-glass) !important}
 
 /* ============ 所有表面都是玻璃 ============ */
 .chatlist{padding:2px 10px 6px;background:transparent}
@@ -1665,9 +1669,9 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 
 /* ===== 统一顶栏：所有页面都用与四个切换页完全一致的那套（透明 + 磨砂） ===== */
 .page > .nav, #pageUser > .nav, #vChat > .nav, .chatdetail > .nav, .nav{
-  background: transparent !important;
-  backdrop-filter: blur(18px) saturate(115%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(115%) !important;
+  background: var(--nav-glass) !important;   /* 与状态栏/电量那条同色 */
+  backdrop-filter: blur(22px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
   border-bottom: .5px solid rgba(0,0,0,.06) !important;
   box-shadow: none !important;
   min-height: 48px;
@@ -1683,7 +1687,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 [data-skin="night"] .page > .nav, [data-skin="night"] #pageUser > .nav,
 [data-skin="night"] #vChat > .nav, [data-skin="night"] .chatdetail > .nav,
 [data-skin="night"] .nav{
-  background: transparent !important;
+  background: var(--nav-glass) !important;
   border-bottom-color: rgba(255,255,255,.10) !important;
 }
 /* 页面底部工具条/输入条也用同一玻璃，避免上玻璃下实白 */
@@ -2543,7 +2547,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v71';
+const APP_VER = 'v72';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2849,6 +2853,9 @@ function applySkin() {
   /* 只有确实是 night 才用夜间样式，其它一律回落到白天预设，避免状态错乱 */
   const presetSafe = (k.preset === 'night') ? 'night' : (k.dayPreset || k.preset || 'wechat');
   r.dataset.skin = presetSafe;
+  /* 顶栏玻璃色跟着预设走，和状态栏那条 theme-color 保持一致 */
+  r.style.setProperty('--nav-glass', presetSafe === 'night' ? 'rgba(27,27,31,.58)' : 'rgba(255,255,255,.55)');
+  r.style.setProperty('--nav-solid', k.navBg || (presetSafe === 'night' ? '#1B1B1F' : '#FFFFFF'));
   if (presetSafe !== k.preset) { k.preset = presetSafe; }
   const inkOn = !!k.ink;
   document.body.toggleAttribute('data-ink-on', inkOn);
