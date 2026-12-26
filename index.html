@@ -1491,7 +1491,7 @@ body[data-redbox="classic"][data-skin="night"] .xcard.red{background:linear-grad
 #tabbar .tab span{font-size:9.5px;letter-spacing:.2px;line-height:1}
 #tabbar .tab.active{background:rgba(255,255,255,.94);color:#141416;box-shadow:0 3px 10px rgba(20,24,30,.10)}
 #tabbar .badge{position:absolute;transform:translate(15px,-9px)}
-.tv-body{padding-bottom:84px}
+.tv-body{padding-bottom:calc(84px + var(--safe-b))}
 [data-skin="night"] #tabbar.tabbar{
   background:rgba(32,32,38,.72);border-color:rgba(255,255,255,.12);
   box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
@@ -2403,6 +2403,7 @@ https://example.com/2.mp3"></textarea>
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && document.querySelector('meta[name="pwa"]')) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      window.__swReg = reg;
       reg.addEventListener('updatefound', function () {
         const nw = reg.installing;
         if (!nw) return;
@@ -2429,6 +2430,8 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
+const APP_VER = 'v52';
+/** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -8011,6 +8014,7 @@ function renderMe() {
     { label: '重新上锁', color: '#6F757E', icon: 'lock', r: '已开启', act: function () { backAllPages(); lockNow(); } },
     { label: '清空聊天记录', color: '#FA5151', icon: 'trash', act: function () { handleMenu('clear'); } },
     { label: '作者声明', color: '#7C838D', icon: 'quote', act: function () { renderCredits(); openPage('pageCredits'); } },
+    { label: '检查更新', color: '#6F757E', icon: 'upload', r: APP_VER, act: checkUpdate },
     { label: '关于本站', color: '#8E8E93', icon: 'lock', act: showAbout }
   ];
   function sec(arr) {
@@ -8068,9 +8072,43 @@ function renderCredits() {
     '</div>' +
     '<div class="cr-foot">以上仅作来源说明，本站为个人自用、纯本地存储。</div>';
 }
+
+/* 检查更新：有 Service Worker 就让它去拉新包，没有就直接比 sw.js 里的版本号 */
+async function fetchRemoteVer() {
+  try {
+    const r = await fetch('./sw.js?t=' + Date.now(), { cache: 'no-store' });
+    const t = await r.text();
+    const m = t.match(/VER\s*=\s*['"]([^'"]+)['"]/);
+    return m ? m[1] : null;
+  } catch (e) { return null; }
+}
+async function checkUpdate() {
+  toast('正在检查更新…');
+  const reg = window.__swReg;
+  try {
+    if (reg) {
+      await reg.update().catch(function () { });
+      await new Promise(function (r) { setTimeout(r, 1200); });
+      const waiting = reg.waiting || reg.installing;
+      if (waiting) {
+        toast('发现新版本，正在切换…');
+        try { waiting.postMessage('skip-waiting'); } catch (e) { }
+        setTimeout(function () { location.reload(); }, 900);
+        return;
+      }
+    }
+    const remote = await fetchRemoteVer();
+    if (remote && remote !== APP_VER) {
+      toast('发现新版 ' + remote + '，正在刷新…');
+      setTimeout(function () { location.href = location.pathname + '?v=' + encodeURIComponent(remote); }, 700);
+      return;
+    }
+    toast('已是最新版本 ' + APP_VER);
+  } catch (e) { toast('检查失败，稍后再试'); }
+}
 function showAbout() {
   modalChoose({
-    title: '关于本站',
+    title: '关于本站 ' + APP_VER,
     desc: 'cxxi · 一对一私聊，纯本地版。\n没有服务器、没有账号，聊天记录 / 字卡 / 表情 / 头像都只写在这台设备的浏览器数据库（IndexedDB）里，换设备或清浏览器数据前请先在「数据与存储」里导出备份。',
     options: [{ label: '知道了', value: 1, primary: true }]
   });
