@@ -9,8 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#F6F6F6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
@@ -700,18 +699,16 @@ body{
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
 }
 /* 顶栏 / 底栏 / 输入栏：完全透明，只留磨砂 */
-.nav,.page .nav,.chatdetail .nav,.inputbar,.page-foot,.panel{
+.nav,.page .nav,.tabview > .nav,.chatdetail .nav,.inputbar,.page-foot,.panel{
   background:transparent !important;
   backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
   border-color:rgba(0,0,0,.06) !important;
   box-shadow:none;
 }
-/* 顶栏 / 底栏：用美化里的「顶栏背景」，默认纯白 —— 和系统状态栏那条白连成一片 */
-.tabview > .nav,.tabbar{
-  background:var(--nav-bg,#FFFFFF) !important;
+.tabbar{
+  background:transparent !important;
   backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
   border-color:rgba(0,0,0,.06) !important;
-  box-shadow:none;
 }
 [data-skin="night"] body{
   background:
@@ -721,7 +718,6 @@ body{
 }
 [data-skin="night"] .nav,[data-skin="night"] .tabbar,[data-skin="night"] .inputbar,
 [data-skin="night"] .panel,[data-skin="night"] .page-foot{background:transparent !important}
-[data-skin="night"] .tabview > .nav,[data-skin="night"] .tabbar{background:var(--nav-bg,#1B1B1F) !important}
 
 /* ============ 所有表面都是玻璃 ============ */
 .chatlist{padding:2px 10px 6px;background:transparent}
@@ -2547,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v88';
+const APP_VER = 'v89';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2835,19 +2831,6 @@ function skinSave() {
   p.accent = k.accent; p.myBubble = k.myBubble; p.taBubble = k.taBubble;
   p.myInk = k.myInk; p.taInk = k.taInk; p.bgColor = k.bgColor; p.navBg = k.navBg || p.navBg;
 }
-function syncThemeColor(){
-  try{
-    const night = document.documentElement.dataset.skin === 'night';
-    /* 状态栏 = 顶栏背景色，两边同色 */
-    let nb = '';
-    try { nb = (S.settings.skin && S.settings.skin.navBg) || ''; } catch(e){}
-    const c = /^#[0-9a-fA-F]{6}$/.test(nb) ? nb : (night ? '#1B1B1F' : '#FFFFFF');
-    document.querySelectorAll('meta[name=theme-color]').forEach(m=>{
-      m.removeAttribute('media');
-      m.setAttribute('content', c);
-    });
-  }catch(e){}
-}
 function applySkin() {
   const k = S.settings.skin, r = document.documentElement;
   r.style.setProperty('--accent', k.accent);
@@ -2872,7 +2855,8 @@ function applySkin() {
   if (k.ink) r.style.setProperty('--ink', k.ink);
   if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
-  r.style.setProperty('--nav-bg', k.navBg || (presetSafe === 'night' ? '#1B1B1F' : '#FFFFFF'));
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
   const uni = tb.chat || {};
@@ -2898,7 +2882,6 @@ function applySkin() {
   Array.prototype.forEach.call(document.querySelectorAll('.page'), paintBg);
   /* 聊天背景交给 applyChatBg：换气泡色 / 字号时不会把会话背景冲掉 */
   try { if (typeof applyChatBg === 'function') applyChatBg(); } catch (e) { }
-  syncThemeColor();
 }
 
 function renderNav() {
@@ -5437,21 +5420,6 @@ function renderBeautyPage() {
     '</div>' +
     '<div class="note">支持 <b>.bub-me</b>（我的气泡）、<b>.bub-ta</b>（TA 的气泡）、<b>.bubble</b>、<b>.msg</b>、<b>.avatar</b> 这些简写，会自动只作用在你的聊天窗口里，不会污染别的页面。</div>' +
     '</div>' +
-    '<div class="sec-title">顶栏 / 底栏</div>' +
-    '<div class="sec" style="margin-top:8px;padding:12px">' +
-    '<div style="display:flex;gap:8px;align-items:center">' +
-    '<span style="flex:0 0 60px;font-size:13px;color:var(--text-2)">背景色</span>' +
-    '<input id="navBgIn" class="inline-input" spellcheck="false" placeholder="#FFFFFF 或 transparent" value="' + esc(k.navBg || '#FFFFFF') + '" style="flex:1;height:34px">' +
-    '<button class="btn ghost" id="navBgApply" style="flex:0 0 64px">应用</button>' +
-    '</div>' +
-    '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">' +
-    '<button class="btn ghost" data-navbg="#FFFFFF" style="flex:1 1 30%">全白一体</button>' +
-    '<button class="btn ghost" data-navbg="#F6F6F6" style="flex:1 1 30%">浅灰</button>' +
-    '<button class="btn ghost" data-navbg="#2C2C30" style="flex:1 1 30%">深灰</button>' +
-    '<button class="btn ghost" data-navbg="transparent" style="flex:1 1 30%">透明玻璃</button>' +
-    '</div>' +
-    '<div class="note">顶栏和底栏用同一个颜色，系统状态栏那条会跟着它一起变（iOS 需要重装主屏图标才读得到）。「全白一体」就是让它和状态栏白条连成一片。</div>' +
-    '</div>' +
     '<div class="sec-title">全局美化串</div>' +
     '<div class="sec" style="margin-top:8px;padding:12px">' +
     '<textarea id="beautyStr" spellcheck="false" placeholder="把别人给的美化串粘进来，或者点下面「导出当前美化」把这段发给别人" style="width:100%;min-height:96px;border:0;outline:none;resize:vertical;background:transparent;font-size:12.5px;line-height:1.5;font-family:ui-monospace,Menlo,monospace;color:var(--text)"></textarea>' +
@@ -5462,17 +5430,6 @@ function renderBeautyPage() {
     '</div>' +
     '<div class="note">主题色、两种气泡颜色、页面底色、圆角、字号都在这一段里——想改颜色就改这段里的值再「导入并应用」，页面上不再单独放取色器。</div>' +
     '</div>';
-  const setNavBg = async (v) => {
-    const kk = S.settings.skin;
-    kk.navBg = /^#[0-9a-fA-F]{6}$/.test(String(v || '').trim()) ? String(v).trim()
-             : (String(v || '').trim() === 'transparent' ? 'transparent' : kk.navBg);
-    await persistSettings(); applySkin();
-    const inp = $('#navBgIn'); if (inp) inp.value = kk.navBg;
-    if (typeof syncThemeColor === 'function') syncThemeColor();
-    toast('顶栏 / 底栏已更新');
-  };
-  if ($('#navBgApply')) $('#navBgApply').onclick = () => setNavBg($('#navBgIn').value);
-  document.querySelectorAll('[data-navbg]').forEach(b => { b.onclick = () => setNavBg(b.getAttribute('data-navbg')); });
   $('#bubApply').onclick = async () => {
     S.settings.bubbleCss = String($('#bubCssIn').value || '').slice(0, 20000);
     await persistSettings(); applyBeautyCss(); toast(S.settings.bubbleCss ? '气泡 CSS 已生效' : '气泡 CSS 已清空');
