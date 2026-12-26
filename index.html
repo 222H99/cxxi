@@ -9,6 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
@@ -2542,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v81';
+const APP_VER = 'v82';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2854,6 +2855,8 @@ function applySkin() {
   if (k.ink) r.style.setProperty('--ink', k.ink);
   if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
   const uni = tb.chat || {};
