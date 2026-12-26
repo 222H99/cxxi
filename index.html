@@ -337,15 +337,26 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
 
 /* ============ 输入栏 ============ */
 .chatdetail .inputbar, #vChat .inputbar{
-  background: rgba(255,255,255,.58) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
-  border-top: .5px solid rgba(255,255,255,.65);
+  background: rgba(255,255,255,.34) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  border-top: .5px solid rgba(255,255,255,.55);
 }
 [data-skin="night"] .chatdetail .inputbar, [data-skin="night"] #vChat .inputbar{
-  background: rgba(26,26,30,.58) !important;
+  background: rgba(22,22,26,.42) !important;
   border-top-color: rgba(255,255,255,.10);
 }
+/* 聊天页顶栏也压到更透的一档，和四个切换页同一套玻璃 */
+#vChat > .nav, .chatdetail > .nav{
+  background: rgba(255,255,255,.30) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+  backdrop-filter: blur(26px) saturate(180%) !important;
+}
+[data-skin="night"] #vChat > .nav, [data-skin="night"] .chatdetail > .nav{
+  background: rgba(22,22,26,.40) !important;
+}
+/* 背景图已经画在聊天页上，消息区不要再盖一层 */
+#msgs.hasbg, .chatdetail .msgs.hasbg{background-color:transparent !important}
 .inputbar{
   flex:0 0 auto;background:var(--bar-bg);border-top:.5px solid var(--line);
   padding:8px 10px calc(8px + var(--safe-b));
@@ -2500,6 +2511,9 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloaded) return;
       reloaded = true;
+      /* 正在通话：先把刷新挂起，等挂断后再更新，别把通话刷断 */
+      try { if (typeof Call !== 'undefined' && Call.on) { window.__pwaReloadPending = true; return; } } catch (e) { }
+      try { if (window.__callActive && window.__callActive()) { window.__pwaReloadPending = true; return; } } catch (e) { }
       /* 30 秒内只允许自动刷新一次，防止来回刷、顺带把锁屏刷出来 */
       let last = 0;
       try { last = Number(sessionStorage.getItem('swReloadAt') || 0); } catch (e) { }
@@ -2514,7 +2528,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v65';
+const APP_VER = 'v66';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3588,7 +3602,31 @@ async function deliverReply(chatId) {
   if (!viewing && !(miniOpen && sameChat)) notifyIncoming(chat, m);
 }
 /* ===== 通话 / 红包 / 问卷 ===== */
-const Call = { on: false, mini: false, dir: 'in', t0: 0, timer: null, dur: 0, connected: false, answerTimer: null, scale: 1 };
+const Call = { on: false, mini: false, dir: 'in', t0: 0, timer: null, dur: 0, connected: false, answerTimer: null, scale: 1, chatId: null, connectedAt: 0 };
+const CALL_KEY = 'wx_call_v1';
+/* 通话状态落一份：刷新页面 / 退出再进来，通话不断，计时接着走 */
+function callSave(force) {
+  try {
+    if (!force && Date.now() - (callSave._t || 0) < 1500) return;
+    callSave._t = Date.now();
+    if (!Call.on) { localStorage.removeItem(CALL_KEY); return; }
+    localStorage.setItem(CALL_KEY, JSON.stringify({
+      chatId: Call.chatId, dir: Call.dir, connected: Call.connected,
+      connectedAt: Call.connectedAt || 0, mini: Call.mini, scale: Call.scale, ts: Date.now()
+    }));
+  } catch (e) { }
+}
+window.__callActive = function () { try { return !!Call.on; } catch (e) { return false; } };
+function startCallTimer() {
+  clearInterval(Call.timer);
+  Call.dur = Math.max(0, (Date.now() - Call.t0) / 1000);
+  Call.timer = setInterval(function () {
+    Call.dur = (Date.now() - Call.t0) / 1000;
+    paintCall();
+    /* 每 5 秒把通话状态写一次，更新/切后台/被系统杀掉都能接回来 */
+    if (Math.floor(Call.dur) % 5 === 0) { try { callSave(true); } catch (e) { } }
+  }, 1000);
+}
 function fmtDur(sec) {
   const t = Math.max(0, Math.round(Number(sec) || 0));
   const m = Math.floor(t / 60), r = t % 60;
@@ -3629,9 +3667,9 @@ function callConnect() {
   Call.rejected = false;
   Call.connected = true;
   clearTimeout(Call.answerTimer);
-  Call.t0 = Date.now(); Call.dur = 0;
-  clearInterval(Call.timer);
-  Call.timer = setInterval(() => { Call.dur = (Date.now() - Call.t0) / 1000; paintCall(); }, 1000);
+  Call.t0 = Date.now(); Call.dur = 0; Call.connectedAt = Call.t0;
+  startCallTimer();
+  callSave();
   setCallBtns([{ label: '挂断', act: 'hangup', kind: 'no' }]);
   paintCall();
   toast('已接通');
@@ -3641,8 +3679,13 @@ async function callEnd(missed) {
   clearInterval(Call.timer); clearInterval(Call.watch); clearTimeout(Call.answerTimer); clearTimeout(Call.taHangTimer);
   const dur = Call.connected ? Math.max(1, Math.round(Call.dur)) : 0;
   const dir = Call.dir;
-  Call.on = false; Call.connected = false; Call.mini = false; Call.dur = 0;
+  Call.on = false; Call.connected = false; Call.mini = false; Call.dur = 0; Call.connectedAt = 0;
+  callSave();
   $('#callOverlay').classList.remove('show', 'mini');
+  if (window.__pwaReloadPending) {
+    window.__pwaReloadPending = false;
+    setTimeout(function () { try { pwaHardReload('call-end'); } catch (e) { } }, 1400);
+  }
   const c = currentChat(); if (!c) return;
   const m = { id: uid(), ts: Date.now(), side: dir === 'in' ? 'ta' : 'me', kind: 'call', chatId: c.id, dur, missed: !!missed };
   await dbPut('messages', m);
@@ -3654,9 +3697,11 @@ function callAct(a) {
   if (a === 'answer') return callConnect();
   if (a === 'hangup') return callEnd(!Call.connected);
 }
-function openCall({ dir = 'in' } = {}) {
+function openCall({ dir = 'in', restore = null } = {}) {
   if (!currentChat()) return;
+  const _cc = currentChat();
   Call.on = true; Call.dir = dir; Call.connected = false; Call.dur = 0; Call.mini = false; Call.scale = 1; Call.rejected = false;
+  Call.chatId = _cc ? _cc.id : null; Call.connectedAt = 0;
   const card = $('#callCard');
   card.style.left = '50%'; card.style.top = '50%';
   $('#callOverlay').classList.add('show');
@@ -3665,6 +3710,18 @@ function openCall({ dir = 'in' } = {}) {
   paintCall();
   clearTimeout(Call.answerTimer);
   clearInterval(Call.watch);
+  callSave();
+  if (restore && restore.connected) {
+    /* 从上次的通话里恢复：不重新响铃、不重抽拒接，直接接上计时 */
+    Call.connected = true; Call.rejected = false;
+    Call.t0 = Number(restore.connectedAt) || Date.now();
+    Call.mini = !!restore.mini; if (Number(restore.scale) > 0) Call.scale = Number(restore.scale);
+    startCallTimer();
+    setCallBtns([{ label: '挂断', act: 'hangup', kind: 'no' }]);
+    paintCall();
+    callSave();
+    return;
+  }
   if (dir === 'in') {
     // 来电不会自己挂断：一直停在界面上，等用户选「接听」或「挂断」
     Call.watch = setInterval(function () {
@@ -3686,6 +3743,21 @@ function openCall({ dir = 'in' } = {}) {
     callConnect();
   }, 2600);
 }
+/* 刷新页面、切后台回来、甚至关了再打开：把还没挂断的通话接上 */
+async function callRestore() {
+  if (Call.on) return;
+  let st = null;
+  try { const raw = localStorage.getItem(CALL_KEY); if (raw) st = JSON.parse(raw); } catch (e) { st = null; }
+  if (!st || !st.chatId) return;
+  const tooOld = Date.now() - (Number(st.ts) || 0) > 12 * 3600 * 1000;
+  const abandonedOut = !st.connected && st.dir === 'out';   /* 还没接通的去电，过了这么久就当已取消 */
+  if (tooOld || abandonedOut) { try { localStorage.removeItem(CALL_KEY); } catch (e) { } return; }
+  const c = (S.chats || []).find(function (x) { return x.id === st.chatId; });
+  if (!c) { try { localStorage.removeItem(CALL_KEY); } catch (e) { } return; }
+  try { await switchChat(c.id); } catch (e) { }
+  openCall({ dir: st.dir === 'out' ? 'out' : 'in', restore: st });
+  if (st.connected) toast('通话已恢复，接着计时');
+}
 function clampCall() {
   const card = $('#callCard'); if (!card) return;
   const r = card.getBoundingClientRect();
@@ -3698,7 +3770,7 @@ function clampCall() {
 (function bindCallGestures() {
   const card = $('#callCard'), rs = $('#callResize'), mini = $('#callMini');
   if (!card || !rs || !mini) return;
-  mini.onclick = e => { e.stopPropagation(); Call.mini = !Call.mini; paintCall(); clampCall(); };
+  mini.onclick = e => { e.stopPropagation(); Call.mini = !Call.mini; paintCall(); clampCall(); callSave(true); };
   if ($('#callHangMini')) $('#callHangMini').onclick = e => { e.stopPropagation(); callEnd(!Call.connected); };
   card.addEventListener('click', e => {
     if (!Call.mini) return;
@@ -4235,6 +4307,7 @@ function memRestore(key, el) {
   requestAnimationFrame(function () { try { el.scrollTop = v; } catch (e) { } });
 }
 function openPage(id) {
+  try { if (Call.on && Call.connected && !Call.mini) { Call.mini = true; paintCall(); callSave(true); } } catch (e) { }
   const p = document.getElementById(id);
   p.classList.add('show');
   memRestore('pg:' + id, scrBody(p));
@@ -6244,6 +6317,8 @@ function renderTabbar() {
   $$('#tabbar .tab').forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
 }
 function switchTab(id) {
+  /* 通话中切到别的页面：自动收成小窗，通话不断 */
+  try { if (Call.on && Call.connected && !Call.mini) { Call.mini = true; paintCall(); callSave(true); } } catch (e) { }
   const prev = document.querySelector('.tabview.active');
   if (prev && S.ui.tab) memSave('tab:' + S.ui.tab, prev.querySelector('.tv-body') || prev);
   S.ui.tab = id;
@@ -6719,17 +6794,23 @@ async function resetChatBg() {
 }
 function applyChatBg() {
   const box = $('#msgs');
+  const shell = document.getElementById('vChat');
   if (!box) return;
   const c = currentChat();
   /* 会话自己的背景优先；没单独设就用「皮肤里那张聊天背景图」兜底，两边都不丢 */
   const skinBg = (S.settings.skin && S.settings.skin.bgAsset) ? ASSET_URLS.get(S.settings.skin.bgAsset) : '';
   const url = (c && c.bgAsset ? ASSET_URLS.get(c.bgAsset) : '') || skinBg || '';
   if (url) {
-    box.style.backgroundImage = 'url("' + url + '")';
-    box.style.backgroundSize = 'cover';
-    box.style.backgroundPosition = 'center';
+    /* 画在整个聊天页上，顶栏/底栏的玻璃才有东西可以透出来 */
+    if (shell) {
+      shell.style.backgroundImage = 'url("' + url + '")';
+      shell.style.backgroundSize = 'cover';
+      shell.style.backgroundPosition = 'center';
+    }
+    box.style.backgroundImage = '';
     box.classList.add('hasbg');
   } else {
+    if (shell) { shell.style.backgroundImage = ''; shell.style.backgroundSize = ''; shell.style.backgroundPosition = ''; }
     box.style.backgroundImage = '';
     box.style.backgroundSize = '';
     box.style.backgroundPosition = '';
@@ -10199,6 +10280,14 @@ async function init() {
     initExtras();
     bindMusicUI();
     startFeedScheduler();
+    try { await callRestore(); } catch (e) { }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && Call.on) { try { paintCall(); } catch (e) { } }
+      /* 切走时先把通话存稳，系统清理后台也不会把通话弄丢 */
+      try { if (document.hidden) callSave(true); } catch (e) { }
+    });
+    window.addEventListener('pagehide', function () { try { callSave(true); } catch (e) { } });
+    window.addEventListener('beforeunload', function () { try { callSave(true); } catch (e) { } });
     scrollBottom();
     setInterval(function () { if (!document.hidden) { try { ensureDayCard(); } catch (e) { } } }, 60000);
     if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { } }
