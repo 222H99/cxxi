@@ -2539,7 +2539,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v67';
+const APP_VER = 'v68';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8467,6 +8467,7 @@ function renderMe() {
     { label: '清空聊天记录', color: '#FA5151', icon: 'trash', act: function () { handleMenu('clear'); } },
     { label: '作者声明', color: '#7C838D', icon: 'quote', act: function () { renderCredits(); openPage('pageCredits'); } },
     { label: '检查更新', color: '#6F757E', icon: 'upload', r: APP_VER, act: checkUpdate },
+    { label: '强制重装到最新版', color: '#E64340', icon: 'trash', r: '卡在旧版时用', act: nukeAndReload },
     { label: '关于本站', color: '#8E8E93', icon: 'lock', act: showAbout }
   ];
   function sec(arr) {
@@ -8568,6 +8569,43 @@ async function checkUpdate() {
     }
     toast('已是最新版本 ' + APP_VER);
   } catch (e) { toast('检查失败，稍后再试'); }
+}
+/* 卡在旧版时的终极手段：注销所有 SW、清空所有 cache，再带参数重新打开 */
+async function nukeAndReload() {
+  toast('正在清掉旧缓存…', 2400);
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (let i = 0; i < regs.length; i++) { try { await regs[i].unregister(); } catch (e) { } }
+    }
+  } catch (e) { }
+  try {
+    if (window.caches) {
+      const ks = await caches.keys();
+      for (let i = 0; i < ks.length; i++) { try { await caches.delete(ks[i]); } catch (e) { } }
+    }
+  } catch (e) { }
+  setTimeout(function () {
+    try { location.replace(location.pathname + '?fresh=' + Date.now()); } catch (e) { location.reload(); }
+  }, 420);
+}
+/* 打开页面后自己比对一次线上版本：装到主屏幕的老版本也能被拽上来 */
+function autoVersionCheck() {
+  if (!document.querySelector('meta[name="pwa"]')) return;   /* 只在 PWA 版里跑 */
+  setTimeout(async function () {
+    try {
+      let last = 0;
+      try { last = Number(sessionStorage.getItem('verCheckedAt') || 0); } catch (e) { }
+      if (Date.now() - last < 10 * 60 * 1000) return;
+      const remote = await fetchRemoteVer();
+      if (!remote || remote === APP_VER) return;
+      try { if (typeof Call !== 'undefined' && Call.on) return; } catch (e) { }
+      try { sessionStorage.setItem('verCheckedAt', String(Date.now())); } catch (e) { }
+      toast('发现新版 ' + remote + '，正在更新…', 2200);
+      if (window.__swReg) { try { await window.__swReg.update(); } catch (e) { } }
+      setTimeout(function () { pwaHardReload(remote); }, 800);
+    } catch (e) { }
+  }, 2200);
 }
 function showAbout() {
   modalChoose({
@@ -10336,6 +10374,7 @@ async function init() {
     initExtras();
     bindMusicUI();
     startFeedScheduler();
+    autoVersionCheck();
     try { await callRestore(); } catch (e) { }
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && Call.on) { try { paintCall(); } catch (e) { } }
