@@ -631,7 +631,7 @@ body.booted .tv-body{opacity:1;transition:opacity .18s ease}
 
 /* toast / modal */
 #toast{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:99;
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:4900;
   background:rgba(0,0,0,.78);color:#fff;font-size:13.5px;padding:10px 16px;border-radius:8px;
   max-width:78%;text-align:center;opacity:0;pointer-events:none;transition:.2s;line-height:1.5;
 }
@@ -2543,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v69';
+const APP_VER = 'v70';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -5607,6 +5607,8 @@ function renderReplyPage() {
     (hasCustomSound() ? '<div class="row tap" id="rowSoundClear"><div class="label" style="color:#FA5151">用回默认叮声</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' : '') +
     '<div class="row"><div class="label">系统通知<small>' + sysNotifyHint() + '</small></div>' +
     '<div class="switch' + (s.sysNotify ? ' on' : '') + '" id="swSysNotify"></div></div>' +
+    '<div class="row tap" id="rowNotifyTest"><div class="label">通知自检<small>点一下立刻发一条测试通知，并把真实原因显示出来</small></div>' +
+    '<div class="chev">' + svg('chev', 'xs') + '</div></div>' +
     '</div>' +
     '<div class="sec">' +
     '<div class="row"><div class="label">使用哪组字卡</div>' +
@@ -5713,6 +5715,7 @@ function renderReplyPage() {
     S.settings.notify = S.settings.notify === false;
     await persistSettings(); renderReplyPage();
   };
+  if ($('#rowNotifyTest')) $('#rowNotifyTest').onclick = async () => { try { await sysNotifySelfTest(); } catch (e) { toast('自检出错：' + e, 4000); } };
   if ($('#swSysNotify')) $('#swSysNotify').onclick = async () => {
     if (S.settings.sysNotify) { S.settings.sysNotify = false; await persistSettings(); renderReplyPage(); return; }
     /* 系统通知开不了时不要让用户卡在这一步：自动降级成页内横幅 + 提示音，后台靠静音音频保活 */
@@ -5731,6 +5734,7 @@ function renderReplyPage() {
       toast('想收系统通知：Safari 分享 → 添加到主屏幕，再从主屏幕打开这个站，设置里再开一次', 5200);
       return;
     }
+    if (env === 'ios-old') { await fallback('iPhone 要 iOS 16.4 以上才支持网页通知'); toast('系统升级后再回来开这个开关；现在先用站内横幅 + 提示音', 5200); return; }
     if (env === 'unsupported') return fallback('这个浏览器不支持系统通知');
     if (env === 'insecure') return fallback('当前不是 https 环境，浏览器不给通知');
     let perm = ('Notification' in window) ? Notification.permission : 'default';
@@ -9290,6 +9294,7 @@ function sysNotifyEnv() {
     if (!window.isSecureContext) return 'insecure';
     if (!('Notification' in window) && !('serviceWorker' in navigator)) return 'unsupported';
     if (ios && !standalone) return 'ios-browser';        /* iOS 只有「加到主屏幕」的 PWA 才能发通知 */
+    if (ios && standalone && !('Notification' in window) && !('PushManager' in window)) return 'ios-old'; /* 需要 iOS 16.4+ */
     if ('Notification' in window && Notification.permission === 'denied') return 'denied';
     if ('Notification' in window && Notification.permission === 'granted') return 'granted';
     return 'prompt';
@@ -9302,6 +9307,7 @@ function sysNotifyHint() {
   if (env === 'denied') return '权限被拒绝，用站内横幅 + 提示音（可去系统设置里放开）';
   if (env === 'insecure') return '需要 https，当前用站内横幅 + 提示音';
   if (env === 'unsupported') return '这个浏览器不支持通知，用站内横幅 + 提示音';
+  if (env === 'ios-old') return 'iPhone 需 iOS 16.4 以上才支持网页通知，先升级系统或用站内横幅 + 提示音';
   return '切到后台也弹系统通知，需要授权；拿不到会自动降级';
 }
 /* 点一下就把静音保活挂上（浏览器只允许在用户手势里起音频） */
@@ -9327,30 +9333,54 @@ function beep(kind) {
     });
   } catch (e) { }
 }
+/* 发一条系统通知：iOS 主屏版没有 Notification 构造器，必须走 Service Worker */
+async function sendSysNotify(title, body, tag, avUrl) {
+  const opt = { body: String(body || ''), tag: tag || ('wx-' + Date.now()), icon: SITE_ICON, badge: SITE_ICON, silent: false };
+  if (avUrl) opt.image = avUrl;
+  try {
+    if (navigator.serviceWorker) {
+      /* ready 可能永远不 resolve（没注册成功/被策略挡住），最多等 0.9 秒就退回构造器 */
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(function (r) { setTimeout(function () { r(null); }, 900); })]);
+      if (reg && typeof reg.showNotification === 'function') { await reg.showNotification(title, opt); return true; }
+    }
+  } catch (e) { }
+  try { new Notification(title, opt); return true; } catch (e) { return false; }
+}
+/* 通知自检：点一下把真实原因摊出来，别让用户猜 */
+async function sysNotifySelfTest() {
+  const env = sysNotifyEnv();
+  const lines = [];
+  lines.push('环境: ' + env);
+  lines.push('iOS: ' + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? '是' : '否') + ' / 主屏: ' + (((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) ? '是' : '否'));
+  let perm = ('Notification' in window) ? Notification.permission : 'none';
+  lines.push('权限: ' + perm);
+  if (perm === 'default' && 'Notification' in window) {
+    try { perm = await Notification.requestPermission(); } catch (e) { perm = 'error'; }
+    lines.push('申请后: ' + perm);
+  }
+  lines.push('SW: ' + (navigator.serviceWorker ? (navigator.serviceWorker.controller ? '已接管' : '未接管') : '无'));
+  let sent = false, err = '';
+  try { sent = await sendSysNotify('通知测试', '看到这条就说明系统通知通了（' + APP_VER + '）', 'wx-selftest-' + Date.now()); }
+  catch (e) { err = String(e && e.message || e).slice(0, 60); }
+  lines.push('发送: ' + (sent ? '成功' : '失败 ' + err));
+  const txt = lines.join(' · ');
+  try { console.log('[通知自检]', txt); } catch (e) { }
+  toast(txt, 6000);
+  if (sent && perm === 'granted') { S.settings.sysNotify = true; try { await persistSettings(); renderReplyPage(); } catch (e) { } }
+  return txt;
+}
 function notifyIncoming(chat, m) {
   if (!chat) return;
   const text = previewText(m);
   beep('msg');
   if (S.settings.notify !== false) showMsgBanner(chat, text);
-  if (S.settings.sysNotify && 'Notification' in window && Notification.permission === 'granted') {
-    try {
+  if (S.settings.sysNotify) {
+    const perm = ('Notification' in window) ? Notification.permission : 'granted';
+    if (perm === 'granted') {
       const avUrl = chat.avatar ? ASSET_URLS.get(chat.avatar) : null;
-      const n = new Notification(chat.name || 'TA', {
-        body: text,
-        tag: 'wx-' + chat.id,
-        icon: SITE_ICON,
-        badge: SITE_ICON,
-        image: avUrl || undefined,
-        silent: false
+      sendSysNotify(chat.name || 'TA', text, 'wx-' + chat.id, avUrl).then(function (ok) {
+        if (!ok) { try { console.warn('[通知] 发送失败', sysNotifyEnv()); } catch (e) { } }
       });
-      n.onclick = function () { try { window.focus(); } catch (e) { } openChat(chat.id); n.close(); };
-    } catch (e) {
-      /* iOS 主屏幕版没有 Notification 构造器，退回 Service Worker 通知 */
-      try {
-        navigator.serviceWorker.ready.then(function (reg) {
-          reg.showNotification(chat.name || 'TA', { body: text, tag: 'wx-' + chat.id, icon: SITE_ICON, badge: SITE_ICON, silent: false });
-        }).catch(function () { });
-      } catch (_) { }
     }
   }
 }
@@ -10386,6 +10416,8 @@ async function init() {
   try {
     /* 先把磨砂关掉、内容藏起来，等首屏布局算完再一次性淡入，避免卡片叠在一起几秒 */
     document.body.classList.add('is-booting');
+    /* 提示条挂到 body 上：二级页面 z-index 更高，否则提示会被页面盖住看不见 */
+    try { document.body.appendChild(document.getElementById('toast')); } catch (e) { }
     try { lockInit(); } catch (e) { }
     await openDB();
     await loadSettings();
