@@ -1848,6 +1848,10 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 
 <style>
 /* ===== iPhone 密码锁屏（黑白 + 液态玻璃） ===== */
+/* 锁屏期间：底下的 app 彻底不画，杜绝「里面的页面在密码页后面跳一下」 */
+body[data-locked="1"] #app{visibility:hidden}
+body[data-locked="1"] .ph-splash,body[data-locked="1"] #msgBanner,
+body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidden !important}
 .lock{position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;
  visibility:hidden;
  padding:calc(30px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
@@ -2539,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v68';
+const APP_VER = 'v69';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2560,7 +2564,16 @@ function dayLabel(ts) {
   if (d.getFullYear() === n.getFullYear()) return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hhmm(ts);
   return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hhmm(ts);
 }
+function isLockedNow() {
+  try {
+    const el = document.getElementById('lockScreen');
+    if (!el) return false;
+    if (el.style.display === 'none' || el.style.display === '') return false;
+    return !el.classList.contains('hide');
+  } catch (e) { return false; }
+}
 function toast(msg, ms = 1600) {
+  if (isLockedNow()) return;            /* 还没输密码：里面的提示不要冒出来 */
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
 }
@@ -3709,6 +3722,7 @@ function callAct(a) {
   if (a === 'hangup') return callEnd(!Call.connected);
 }
 function openCall({ dir = 'in', restore = null } = {}) {
+  if (!restore && isLockedNow()) return;   /* 锁屏时不弹来电，别把密码页盖住 */
   if (!currentChat()) return;
   const _cc = currentChat();
   Call.on = true; Call.dir = dir; Call.connected = false; Call.dur = 0; Call.mini = false; Call.scale = 1; Call.rejected = false;
@@ -4318,6 +4332,7 @@ function memRestore(key, el) {
   requestAnimationFrame(function () { try { el.scrollTop = v; } catch (e) { } });
 }
 function openPage(id) {
+  if (isLockedNow()) return;            /* 密码没输完，里面的页面一律不许打开 */
   try { if (Call.on && Call.connected && !Call.mini) { Call.mini = true; paintCall(); callSave(true); } } catch (e) { }
   const p = document.getElementById(id);
   p.classList.add('show');
@@ -8139,7 +8154,14 @@ function renderLetters() {
       const w = b.closest('.swipe'); if (w) w.classList.remove('open');
       const ok = await modalChoose({ title: '删除这封信？', desc: '连同里面的回信一起删掉，删了找不回来。', options: [{ label: '删除', value: true, danger: true }] });
       if (!ok) return;
+      const dead = (S.feed.letters || []).find(function (x) { return x.id === b.dataset.ldel; });
+      if (dead) {
+        /* 记住这封的时间，并给信箱关一会儿「自动写信」，删完不会立刻又冒一封 */
+        S.settings.letterLastTa = Math.max(Number(S.settings.letterLastTa) || 0, dead.ts || 0);
+        S.settings.letterQuietUntil = Date.now() + 15 * 60 * 1000;
+      }
       S.feed.letters = (S.feed.letters || []).filter(function (x) { return x.id !== b.dataset.ldel; });
+      try { await persistSettings(); } catch (e) { }
       await saveFeed(); renderLetters(); renderDiscover();
       toast('已删除');
     };
@@ -8216,9 +8238,13 @@ async function maybeLetter(silent) {
   const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
   const todayTa = all.filter(function (l) { return l.side === 'ta' && (l.ts || 0) >= dayStart.getTime(); }).length;
   if (todayTa >= cfg.perDay) return;
+  /* 删信后的一段时间先安静，别刚删完就又「跳」一封出来 */
+  if (Number(S.settings.letterQuietUntil) > now) return;
   const lastTa = all.filter(function (l) { return l.side === 'ta'; }).reduce(function (a, l) { return Math.max(a, l.ts || 0); }, 0);
+  /* 删掉的 TA 信会从列表里消失，所以额外记一个「上一封 TA 信的时间」，删了也照样算间隔 */
+  const lastTaAny = Math.max(lastTa, Number(S.settings.letterLastTa) || 0);
   const gapMs = Math.max(60000, cfg.gapMin * 60000);
-  let cursor = lastTa ? lastTa + gapMs : now;
+  let cursor = lastTaAny ? lastTaAny + gapMs : now;
   if (cursor > now) return;
   let made = 0, guard = 0;
   const newOnes = [];
@@ -8235,10 +8261,12 @@ async function maybeLetter(silent) {
         S.feed.letters.push(letter);
         newOnes.push(letter);
         made++;
+        S.settings.letterLastTa = letter.ts;
       }
       cursor += gapMs;
     }
     if (made) {
+      try { await persistSettings(); } catch (e) { }
       await saveFeed();
       try { renderLetters(); } catch (e) { }
       try { renderDiscover(); } catch (e) { }
@@ -8623,6 +8651,7 @@ function openTaProfile() {
   openPage('pageProfile');
 }
 async function openChat(id) {
+  if (isLockedNow()) return;            /* 没解锁前不许翻到聊天里 */
   /* 从通知/二级页点进来时，先把页面栈清掉，否则聊天被盖在下面点不到 */
   try { if (typeof closeSheet === 'function') document.querySelectorAll('.sheet.show,.modal.show,.mask.show').forEach(function (e) { e.classList.remove('show'); }); } catch (e) { }
   try { backAllPages(); } catch (e) { }
@@ -8892,6 +8921,7 @@ function ensureBanner() {
   return el;
 }
 function showMsgBanner(chat, text) {
+  if (isLockedNow()) return;            /* 锁屏时不弹里面的横幅 */
   const el = ensureBanner();
   el.dataset.chat = chat.id;
   el.querySelector('.mb-name').textContent = chat.name || 'TA';
@@ -8998,7 +9028,10 @@ function lkKey(k) {
   if (lkBuf === LOCK_CODE) {
     lockMarkOn(); lockMarkSeen();
     el.classList.add('hide');
-    setTimeout(function () { el.style.display = 'none'; }, 340);
+    setTimeout(function () {
+      el.style.display = 'none';
+      document.body.removeAttribute('data-locked');
+    }, 340);
     try { unlockAudio(); } catch (e) { }
     /* 解锁瞬间也压一下磨砂：等桌面卡片排好版再一起淡入，不会先叠成一团 */
     settleHome();
@@ -9024,6 +9057,7 @@ function settleHome() {
 function lockNow() {
   const el = document.getElementById('lockScreen');
   if (!el) return;
+  document.body.setAttribute('data-locked', '1');
   lockMarkOff();
   lkBuf = ''; el.style.display = 'flex'; el.classList.add('show');
   requestAnimationFrame(function () { el.classList.remove('hide'); });
@@ -9032,6 +9066,7 @@ function lockNow() {
 function lockInit() {
   const el = document.getElementById('lockScreen');
   if (!el) return;
+  document.body.setAttribute('data-locked', '1');
   applyLockStyle();
   const pad = document.getElementById('lkPad');
   if (pad && !pad.children.length) {
@@ -9055,7 +9090,7 @@ function lockInit() {
   if (document.getElementById('lkCancel')) document.getElementById('lkCancel').onclick = function () { toast('需要密码才能进入'); };
   let done = false;
   try { done = localStorage.getItem(LOCK_KEY) === '1' || localStorage.getItem(LOCK_KEY + '_seen') === '1'; } catch (e) { }
-  if (done) { el.style.display = 'none'; return; }
+  if (done) { el.style.display = 'none'; document.body.removeAttribute('data-locked'); return; }
   /* localStorage 里没有，再问一次 IndexedDB（可能只是被清了缓存） */
   if (lockMarkRead) {
     Promise.all([lockMarkRead(), lockSeenOnce()]).then(function (rs) {
@@ -9064,6 +9099,7 @@ function lockInit() {
         try { localStorage.setItem(LOCK_KEY + '_seen', '1'); } catch (e) { }
         try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { }
         el.style.display = 'none';
+        document.body.removeAttribute('data-locked');
       } else {
         el.style.display = 'flex';
         requestAnimationFrame(function () { el.classList.add('show'); });
