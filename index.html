@@ -9,7 +9,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#EDEDED">
+<meta name="theme-color" content="#EDEDED" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
@@ -2543,7 +2545,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v74';
+const APP_VER = 'v75';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2586,8 +2588,8 @@ function rgbToHex(c) {
 }
 function syncThemeColor() {
   try {
-    const meta = document.querySelector('meta[name=theme-color]');
-    if (!meta) return;
+    const metas = document.querySelectorAll('meta[name=theme-color]');
+    if (!metas.length) return;
     let color = '';
     const chat = document.getElementById('vChat');
     const inChat = chat && chat.classList.contains('show');
@@ -2601,7 +2603,11 @@ function syncThemeColor() {
       const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
       color = /^#/.test(bg) ? bg : (S.settings.skin.preset === 'night' ? '#17171B' : '#F7F7F7');
     }
-    meta.setAttribute('content', color);
+    metas.forEach(function (m) {
+      const media = m.getAttribute('media') || '';
+      if (media.indexOf('dark') >= 0) m.setAttribute('content', S.settings.skin.preset === 'night' ? color : '#141416');
+      else m.setAttribute('content', color);
+    });
   } catch (e) { }
 }
 function toast(msg, ms = 1600) {
