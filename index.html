@@ -2543,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v89';
+const APP_VER = 'v90';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2831,6 +2831,58 @@ function skinSave() {
   p.accent = k.accent; p.myBubble = k.myBubble; p.taBubble = k.taBubble;
   p.myInk = k.myInk; p.taInk = k.taInk; p.bgColor = k.bgColor; p.navBg = k.navBg || p.navBg;
 }
+/* 吸附壁纸颜色：取当前页壁纸顶部那一截的平均色，当作状态栏那条的颜色 */
+function absorbWallColor() {
+  return new Promise(function (res) {
+    var el = document.querySelector('.tabview.active') || document.getElementById('tabChat');
+    if (!el) return res(null);
+    var bi = '';
+    try { bi = getComputedStyle(el).backgroundImage || ''; } catch (e) { }
+    var m = /url\(["']?(.*?)["']?\)/.exec(bi);
+    if (!m || !m[1]) return res(null);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var W = 24, H = 8, c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var x = c.getContext('2d');
+        var sh = Math.max(1, Math.round(img.height * 0.14));
+        x.drawImage(img, 0, 0, img.width, sh, 0, 0, W, H);
+        var d = x.getImageData(0, 0, W, H).data, r = 0, g = 0, b = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+        r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+        res([r, g, b]);
+      } catch (e) { res(null); }
+    };
+    img.onerror = function () { res(null); };
+    img.src = m[1];
+  });
+}
+/* 黑字要能看清：壁纸太暗就把吸附色往白里提 */
+function liftForDarkText(rgb) {
+  var r = rgb[0], g = rgb[1], b = rgb[2];
+  var l = 0.299 * r + 0.587 * g + 0.114 * b;
+  if (l >= 60) return rgb;
+  var t = (60 - l) / (255 - l);
+  t = Math.max(0, Math.min(1, t));
+  return [Math.round(r + (255 - r) * t), Math.round(g + (255 - g) * t), Math.round(b + (255 - b) * t)];
+}
+function rgbHex(rgb) {
+  return '#' + rgb.map(function (v) { return ('0' + Math.max(0, Math.min(255, v)).toString(16)).slice(-2); }).join('').toUpperCase();
+}
+/* 状态栏那条跟着壁纸走 */
+function syncThemeColor() {
+  var metas = document.querySelectorAll('meta[name=theme-color]');
+  if (!metas.length) return;
+  var night = document.documentElement.dataset.skin === 'night';
+  var setAll = function (c) {
+    Array.prototype.forEach.call(metas, function (m) { m.removeAttribute('media'); m.setAttribute('content', c); });
+  };
+  absorbWallColor().then(function (rgb) {
+    if (!rgb) return setAll(night ? '#141416' : '#FFFFFF');
+    setAll(night ? rgbHex(rgb) : rgbHex(liftForDarkText(rgb)));
+  });
+}
 function applySkin() {
   const k = S.settings.skin, r = document.documentElement;
   r.style.setProperty('--accent', k.accent);
@@ -2882,6 +2934,7 @@ function applySkin() {
   Array.prototype.forEach.call(document.querySelectorAll('.page'), paintBg);
   /* 聊天背景交给 applyChatBg：换气泡色 / 字号时不会把会话背景冲掉 */
   try { if (typeof applyChatBg === 'function') applyChatBg(); } catch (e) { }
+  try { syncThemeColor(); } catch (e) { }
 }
 
 function renderNav() {
