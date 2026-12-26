@@ -449,6 +449,8 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
 /* ============ 抽屉 / 弹层 ============ */
 .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .22s;z-index:50}
 .backdrop.open{opacity:1;pointer-events:auto}
+/* 点不动自愈：遮罩开着但没有任何面板在展示时，下一次点屏幕就把它撤掉 */
+body,html{-webkit-tap-highlight-color:transparent}
 .sheet{
   position:absolute;left:0;right:0;bottom:0;background:#F7F7F7;z-index:60;
   border-radius:12px 12px 0 0;transform:translateY(110%);transition:transform .26s cubic-bezier(.2,.8,.25,1);
@@ -2490,7 +2492,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v63';
+const APP_VER = 'v64';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -5480,7 +5482,7 @@ function renderReplyPage() {
     '<div class="row tap" id="rowSoundPick"><div class="label">提示音音源<small>可以导入自己的音频（mp3/m4a/wav，≤4MB）</small></div>' +
     '<div class="chev" style="gap:6px">' + (hasCustomSound() ? '<span style="color:' + 'var(--accent)' + '">我的音频</span>' : '') + svg('chev', 'xs') + '</div></div>' +
     (hasCustomSound() ? '<div class="row tap" id="rowSoundClear"><div class="label" style="color:#FA5151">用回默认叮声</div><div class="chev">' + svg('chev', 'xs') + '</div></div>' : '') +
-    '<div class="row"><div class="label">系统通知<small>切到后台也弹系统通知，需要授权</small></div>' +
+    '<div class="row"><div class="label">系统通知<small>' + sysNotifyHint() + '</small></div>' +
     '<div class="switch' + (s.sysNotify ? ' on' : '') + '" id="swSysNotify"></div></div>' +
     '</div>' +
     '<div class="sec">' +
@@ -5590,10 +5592,21 @@ function renderReplyPage() {
   };
   if ($('#swSysNotify')) $('#swSysNotify').onclick = async () => {
     if (S.settings.sysNotify) { S.settings.sysNotify = false; await persistSettings(); renderReplyPage(); return; }
-    if (!('Notification' in window)) return toast('这个浏览器不支持系统通知');
+    /* 系统通知开不了时不要让用户卡在这一步：自动降级成页内横幅 + 提示音，后台靠静音音频保活 */
+    const fallback = async function (why) {
+      S.settings.sysNotify = false;
+      S.settings.notify = true;
+      S.settings.keepAlive = true;
+      await persistSettings();
+      startKeepAlive();
+      try { renderReplyPage(); } catch (e) { }
+      toast(why + '，已改用站内横幅 + 提示音', 3200);
+    };
+    if (!('Notification' in window)) return fallback('这个浏览器不支持系统通知');
+    if (!window.isSecureContext) return fallback('当前不是 https 环境，浏览器不给通知');
     let perm = Notification.permission;
-    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { } }
-    if (perm !== 'granted') return toast('没拿到通知权限，先去浏览器设置里允许');
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
+    if (perm !== 'granted') return fallback(perm === 'denied' ? '通知权限被拒绝' : '没拿到通知权限');
     S.settings.sysNotify = true; await persistSettings(); renderReplyPage(); toast('系统通知已开启');
   };
   $('#selGroup').value = S.settings.replyGroup;
@@ -5874,6 +5887,12 @@ function bindUI() {
   $('#searchInput').oninput = onSearchInput;
   $('#btnMeAva').onclick = () => { S.ui.profileWho = 'me'; renderProfilePage(); openPage('pageProfile'); };
   $('#navMid').onclick = openTaProfile;
+
+  /* 兜底：如果遮罩残留（面板已关但遮罩还在），任何一次点按先把它清掉，避免整屏点不动 */
+  document.addEventListener('pointerdown', function () {
+    const bd = document.getElementById('backdrop');
+    if (bd && bd.classList.contains('open') && !document.querySelector('.sheet.open')) bd.classList.remove('open');
+  }, { capture: true, passive: true });
 
   $('#backdrop').onclick = () => {
     if (backdropTapIgnored()) return;
@@ -6809,6 +6828,10 @@ async function saveFeed() {
     stat: (S.feed.stat && typeof S.feed.stat === 'object') ? S.feed.stat : { posts: null, fans: null, follows: null },
     notifs: Array.isArray(S.feed.notifs) ? S.feed.notifs.slice(0, 120) : []
   };
+  let json = '';
+  try { json = JSON.stringify(S.feed); } catch (e) { json = ''; }
+  if (json && json === saveFeed._last) return;      /* 一个字节没变就别写库，省掉后台 tick 的整块写入 */
+  saveFeed._last = json;
   await kvSet('feed', S.feed);
 }
 function feedCfg() {
@@ -7674,9 +7697,37 @@ function startFeedScheduler() {
     try { letterReplyTick(); } catch (e) { }
     try { maybeLetter(!!($('#pageLetters') && $('#pageLetters').classList.contains('show'))); } catch (e) { }
   };
-  startFeedScheduler._tick = tick;
-  setTimeout(tick, 1500);
-  setInterval(tick, 8000);
+  /* 老版本的回信时间是「秒」（6~40 秒），升级后统一按分钟存档，一次性迁移 */
+  (function migrateLetterMinutes() {
+    if (S.settings._ltMinMig === 1) return;
+    const f = Number(S.settings.letterReplyFastSec) || 0;
+    const sl = Number(S.settings.letterReplySlowSec) || 0;
+    if (!(f >= 60)) S.settings.letterReplyFastSec = 60;
+    if (!(sl >= 120) || sl <= S.settings.letterReplyFastSec) S.settings.letterReplySlowSec = Math.max(300, S.settings.letterReplyFastSec + 60);
+    S.settings._ltMinMig = 1;
+    try { persistSettings(); } catch (e) { }
+  })();
+
+  /* 别在用户手指正按着屏幕时干重活：这是「突然点不动」的主因 */
+  const lastTouch = function () { return Date.now() - (startFeedScheduler._touch || 0); };
+  document.addEventListener('pointerdown', function () { startFeedScheduler._touch = Date.now(); }, { capture: true, passive: true });
+  const runTick = function () {
+    if (startFeedScheduler._busy) return;
+    if (lastTouch() < 600) { setTimeout(runTick, 700); return; }   /* 用户还在操作，挪到下一拍 */
+    startFeedScheduler._busy = true;
+    const done = function () { startFeedScheduler._busy = false; };
+    try {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(function () { try { tick(); } catch (e) { } finally { done(); } }, { timeout: 2500 });
+      else { tick(); done(); }
+    } catch (e) { done(); }
+  };
+  startFeedScheduler._runTick = runTick;
+  setTimeout(runTick, 1500);
+  setInterval(runTick, 8000);
+  /* 回到前台先跑一遍补发，再挂上静音保活 */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { try { startKeepAlive(); } catch (e) { } }
+  });
   if (!startFeedScheduler._vis) {
     startFeedScheduler._vis = true;
     document.addEventListener('visibilitychange', function () {
@@ -7747,8 +7798,8 @@ function renderPostCfg() {
     '<div class="sec">' +
       '<div class="row"><div class="label">错过时间自动补发<small>切屏、关掉页面后再回来，到点的动态 / 评论 / 转发会补上</small></div>' +
       '<div class="switch ' + (S.settings.feedBackfill !== false ? ' on' : '') + '" id="swBackfill"></div></div>' +
-      '<div class="row"><div class="label">后台保活<small>页面切到后台，定时器继续跑，回来不会有断档</small></div>' +
-      '<div class="switch on" id="swKeepAlive"></div></div>' +
+      '<div class="row"><div class="label">后台保活<small>用一路静音音频挂着，切到后台定时器也不断，完全无声</small></div>' +
+      '<div class="switch' + (S.settings.keepAlive !== false ? ' on' : '') + '" id="swKeepAlive"></div></div>' +
     '</div>' +
     '<div class="note" id="fcfgNote"></div>' +
     '<div class="sec" style="margin-top:14px"><div class="row tap" id="fcfgGoCards"><div class="label">去设置字卡内容<small>' + S.cards.length + ' 张可用</small></div><div class="chev">' + svg('chev', 'xs') + '</div></div></div>';
@@ -7783,7 +7834,13 @@ function renderPostCfg() {
     S.settings.feedBackfill = S.settings.feedBackfill === false;
     await persistSettings(); renderPostCfg();
   };
-  if ($('#swKeepAlive')) $('#swKeepAlive').onclick = function () { toast('后台保活一直开着'); };
+  if ($('#swKeepAlive')) $('#swKeepAlive').onclick = async function () {
+    S.settings.keepAlive = S.settings.keepAlive === false;
+    await persistSettings();
+    if (S.settings.keepAlive) { startKeepAlive(); toast('后台保活已开（静音音频，听不到声音）'); }
+    else { stopKeepAlive(); toast('后台保活已关'); }
+    renderPostCfg();
+  };
   if ($('#fcfgGoCards')) $('#fcfgGoCards').onclick = function () { S.ui.cardGroup = 'all'; openCardLib(); };
 }
 /* ---------- 信箱（邮箱式） ---------- */
@@ -7853,8 +7910,9 @@ function lettersCfg() {
     gapMin: Math.max(1, num(s.letterGapMin, 120)),
     perDay: Math.max(1, num(s.letterPerDay, 3)),
     replyRate: clamp(num(s.letterReplyRate, 80), 0, 100),
-    replyFastSec: Math.max(1, num(s.letterReplyFastSec, 6)),
-    replySlowSec: Math.max(2, num(s.letterReplySlowSec, 40)),
+    replyFastSec: Math.max(60, Math.round(num(s.letterReplyFastSec, 60))),
+    /* 最慢不能比最快还小，否则会出现「12–5 分钟」这种反着的区间 */
+    replySlowSec: (function (f) { return Math.max(f, Math.round(num(s.letterReplySlowSec, 300))); })(Math.max(60, Math.round(num(s.letterReplyFastSec, 60)))),
     replyMax: Math.max(1, num(s.letterReplyMax, 2)),
     minLines: Math.min(6, Math.max(1, num(s.letterMinLines, 1))),
     maxLines: Math.min(6, Math.max(1, num(s.letterMaxLines, 2))),
@@ -8166,15 +8224,15 @@ function renderLetterCfg() {
     '</div>' +
     '<div class="sec-title" style="margin:16px 0 6px 4px">回信时间</div>' +
     '<div class="sec">' +
-      rowN('inLtFast', '最快', '从你寄出到 TA 回的最短等待', cfg.replyFastSec, '秒', 600) +
-      rowN('inLtSlow', '最慢', '最长会拖这么久', cfg.replySlowSec, '秒', 3600) +
+      rowN('inLtFast', '最快', '从你寄出到 TA 回的最短等待', Math.round(cfg.replyFastSec / 60), '分钟', 600) +
+      rowN('inLtSlow', '最慢', '最长会拖这么久', Math.round(cfg.replySlowSec / 60), '分钟', 720) +
     '</div>' +
     '<div class="note" id="lcfgNote"></div>';
 
   const note = function () {
     const c = lettersCfg();
     $('#lcfgNote').innerHTML = '现在：TA 每 ' + c.gapMin + ' 分钟最多自己写 1 封（命中率 ' + c.rate + '%，每天上限 ' + c.perDay + ' 封，每封 ' + c.minLines + '–' + c.maxLines + ' 句）；' +
-      '你寄一封或回一句，TA 有 ' + c.replyRate + '% 会回，' + c.replyFastSec + '–' + c.replySlowSec + ' 秒内到，一封只回一条（回了就等你再写），每次 ' + c.replyMinLines + '–' + c.replyMaxLines + ' 句。';
+      '你寄一封或回一句，TA 有 ' + c.replyRate + '% 会回，' + Math.round(c.replyFastSec / 60) + '–' + Math.round(c.replySlowSec / 60) + ' 分钟内到，一封只回一条（回了就等你再写），（回信）每次 ' + (c.replyMinLines === c.replyMaxLines ? c.replyMinLines + ' 句' : c.replyMinLines + '–' + c.replyMaxLines + ' 句') + '。';
   };
   note();
   const bindNum = function (sel, key, fn) {
@@ -8193,8 +8251,8 @@ function renderLetterCfg() {
   bindNum('#inLtMax', 'letterMaxLines', function (v) { return clamp(isNaN(v) ? 2 : v, 1, 6); });
   bindNum('#inLtRepMin', 'letterReplyMinLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 6); });
   bindNum('#inLtRepMax', 'letterReplyMaxLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 6); });
-  bindNum('#inLtFast', 'letterReplyFastSec', function (v) { return clamp(isNaN(v) ? 6 : v, 1, 600); });
-  bindNum('#inLtSlow', 'letterReplySlowSec', function (v) { return clamp(isNaN(v) ? 40 : v, 2, 3600); });
+  bindNum('#inLtFast', 'letterReplyFastSec', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 600) * 60; });
+  bindNum('#inLtSlow', 'letterReplySlowSec', function (v) { return clamp(isNaN(v) ? 5 : v, 2, 720) * 60; });
 }
 /* ---------- 收藏 ---------- */
 async function addFav(text) {
@@ -8966,7 +9024,60 @@ function audioCtx() {
 function unlockAudio() {
   const ac = audioCtx();
   if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) { } }
+  startKeepAlive();
 }
+/* 系统通知开不了时的后台保活：一路 0 音量的静音音频 + 一路静音振荡器，
+   让浏览器认为页面还在放媒体，定时器不会被打断；对用户完全无声 */
+let KA_ON = false;
+const KA = { ac: null, osc: null, gain: null };
+const KA_SILENT_WAV = 'data:audio/wav;base64,UklGRmQfAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAfAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';   /* 1 秒静音，有真实长度，loop 才不会把主线程烧死 */
+function startKeepAlive() {
+  if (S && S.settings && S.settings.keepAlive === false) return;
+  if (KA_ON) { try { if (KA.ac && KA.ac.state === 'suspended') KA.ac.resume(); } catch (e) { } return; }
+  KA_ON = true;
+  try {
+    const ac = audioCtx();
+    if (ac) {
+      KA.ac = ac;
+      if (ac.state === 'suspended') { try { ac.resume(); } catch (e) { } }
+      if (!KA.osc) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = 1;
+        g.gain.value = 0.00001;                  /* 几乎为零，人耳听不见，但能挂住音频时钟 */
+        o.connect(g); g.connect(ac.destination); o.start();
+        KA.osc = o; KA.gain = g;
+      }
+    }
+  } catch (e) { }
+  try {
+    let a = document.getElementById('kaAudio');
+    if (!a) {
+      a = document.createElement('audio');
+      a.id = 'kaAudio'; a.loop = true; a.preload = 'auto';
+      a.setAttribute('playsinline', ''); a.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+      a.src = KA_SILENT_WAV;
+      document.body.appendChild(a);
+    }
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(function () { });
+  } catch (e) { }
+}
+function stopKeepAlive() {
+  KA_ON = false;
+  try { if (KA.osc) { KA.osc.stop(); KA.osc.disconnect(); KA.osc = null; } } catch (e) { KA.osc = null; }
+  try { const a = document.getElementById('kaAudio'); if (a) { a.pause(); a.remove(); } } catch (e) { }
+}
+function sysNotifyHint() {
+  try {
+    if (!('Notification' in window)) return '这个浏览器不支持，用站内横幅 + 提示音';
+    if (!window.isSecureContext) return '需要 https，当前用站内横幅 + 提示音';
+    if (Notification.permission === 'denied') return '权限被拒绝，用站内横幅 + 提示音（可去系统设置里放开）';
+    if (Notification.permission === 'granted') return '已授权，切到后台也会弹';
+    return '切到后台也弹系统通知，需要授权；拿不到会自动降级';
+  } catch (e) { return '切到后台也弹系统通知，需要授权'; }
+}
+/* 点一下就把静音保活挂上（浏览器只允许在用户手势里起音频） */
+document.addEventListener('pointerdown', function () { try { startKeepAlive(); } catch (e) { } }, { capture: true, passive: true });
 function beep(kind) {
   if (S.settings.soundOn === false) return;
   if (kind !== 'call' && playCustomSound()) return;
