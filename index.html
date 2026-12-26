@@ -9,7 +9,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#F2F2F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
@@ -2543,7 +2544,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v82';
+const APP_VER = 'v83';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2831,6 +2832,16 @@ function skinSave() {
   p.accent = k.accent; p.myBubble = k.myBubble; p.taBubble = k.taBubble;
   p.myInk = k.myInk; p.taInk = k.taInk; p.bgColor = k.bgColor; p.navBg = k.navBg || p.navBg;
 }
+function syncThemeColor(){
+  const m = document.querySelector('meta[name=theme-color]');
+  if (!m) return;
+  const night = document.documentElement.dataset.skin === 'night';
+  const c = night ? '#141416' : '#F2F2F2';
+  m.removeAttribute('media');
+  m.setAttribute('content', c);
+  const m2 = document.querySelectorAll('meta[name=theme-color]');
+  m2.forEach(x => { if (x !== m) x.setAttribute('content', c); });
+}
 function applySkin() {
   const k = S.settings.skin, r = document.documentElement;
   r.style.setProperty('--accent', k.accent);
@@ -2855,8 +2866,6 @@ function applySkin() {
   if (k.ink) r.style.setProperty('--ink', k.ink);
   if (k.ink2) r.style.setProperty('--ink-2', k.ink2);
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
-  const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
   const uni = tb.chat || {};
@@ -2882,6 +2891,7 @@ function applySkin() {
   Array.prototype.forEach.call(document.querySelectorAll('.page'), paintBg);
   /* 聊天背景交给 applyChatBg：换气泡色 / 字号时不会把会话背景冲掉 */
   try { if (typeof applyChatBg === 'function') applyChatBg(); } catch (e) { }
+  syncThemeColor();
 }
 
 function renderNav() {
