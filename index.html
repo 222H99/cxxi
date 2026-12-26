@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <title>cxxi</title>
 <style>
@@ -19,6 +19,7 @@
 :root{
   --accent:#8A8F98; --accent-ink:#ffffff;
   --nav-bg:#FFFFFF; --bar-bg:#FFFFFF;
+  --nav-top:#848484;   /* 状态栏那一条：由脚本按顶栏色自动算，深色皮肤直接用原色 */
   --bg:#EDEDED;
   --my-bubble:#DDDFE3; --my-ink:#111111;
   --ta-bubble:#F6F6F8; --ta-ink:#111111;
@@ -207,6 +208,12 @@ img{display:block}
 /* ============ 聊天详情页 ============ */
 .chatdetail{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;background:var(--bg);transform:translateX(100%);transition:transform .28s cubic-bezier(.25,.9,.3,1);z-index:20;will-change:transform}
 .chatdetail.show{transform:none}
+.nav::before{
+  content:'';position:absolute;left:0;right:0;top:0;
+  height:env(safe-area-inset-top,0px);
+  background:var(--nav-top);
+  pointer-events:none;
+}
 .nav{
   flex:0 0 auto;background:var(--nav-bg);
   padding-top:env(safe-area-inset-top,0px);
@@ -2543,7 +2550,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v77';
+const APP_VER = 'v79';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2831,6 +2838,23 @@ function skinSave() {
   p.accent = k.accent; p.myBubble = k.myBubble; p.taBubble = k.taBubble;
   p.myInk = k.myInk; p.taInk = k.taInk; p.bgColor = k.bgColor; p.navBg = k.navBg || p.navBg;
 }
+/* 顶栏底色按亮度自动算一条「状态栏同色但白字看得清」的颜色 */
+function lumaOf(hex) {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return 0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255);
+}
+function fitForLightText(hex) {
+  const l = lumaOf(hex);
+  if (l == null) return '#848484';
+  if (l <= 132) return '#' + String(hex).replace('#', '').slice(-6);   /* 本来就深，原样用 */
+  const v = parseInt(String(hex).replace('#', '').slice(-6), 16);
+  const k = 132 / l;
+  const ch = function (x) { return Math.max(0, Math.min(255, Math.round(x * k))); };
+  const r = ch((v >> 16) & 255), g = ch((v >> 8) & 255), b = ch(v & 255);
+  return '#' + [r, g, b].map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+}
 function applySkin() {
   const k = S.settings.skin, r = document.documentElement;
   r.style.setProperty('--accent', k.accent);
@@ -2844,6 +2868,11 @@ function applySkin() {
   r.style.setProperty('--ava-size', (Number(S.settings.avaSize) || 40) + 'px');
   r.style.setProperty('--bg', k.bgColor);
   r.style.setProperty('--nav-bg', k.navBg || '#FFFFFF');
+  /* 状态栏那一条 = 顶栏色自动适配（浅色自动压深一点，保证白字清楚；深色原样用） */
+  try {
+    const base = k.bgColor || (k.preset === 'night' ? '#141416' : '#EDEDED');
+    r.style.setProperty('--nav-top', fitForLightText(base));
+  } catch (e) { }
   r.style.setProperty('--bar-bg', k.navBg || '#FFFFFF');
   r.dataset.icons = k.iconStyle || 'standard';
   /* 只有确实是 night 才用夜间样式，其它一律回落到白天预设，避免状态错乱 */
