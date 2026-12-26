@@ -2400,10 +2400,15 @@ https://example.com/2.mp3"></textarea>
 <div class="desk-tip">手机端最佳 · 桌面仅作预览</div>
 
 <script>
-/* PWA：注册 Service Worker，打开就是最新版（不打扰用户） */
+/* PWA：注册 Service Worker（sw2.js 走网络优先，打开就是最新版）
+   updateViaCache:'none' 让浏览器每次都真去拉 sw2.js，不被 HTTP 缓存拖住 */
+function pwaHardReload(tag) {
+  const u = location.pathname + '?r=' + Date.now() + (tag ? '&v=' + encodeURIComponent(tag) : '');
+  location.replace(u);
+}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && document.querySelector('meta[name="pwa"]')) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+    navigator.serviceWorker.register('./sw2.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
       window.__swReg = reg;
       reg.addEventListener('updatefound', function () {
         const nw = reg.installing;
@@ -2414,24 +2419,22 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
           }
         });
       });
+      try { reg.update(); } catch (e) {}
     }).catch(function () {});
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloaded) return;
       reloaded = true;
-      if (sessionStorage.getItem('swFlushed') !== '1') {
-        sessionStorage.setItem('swFlushed', '1');
-        location.reload();
-      }
+      pwaHardReload();
     });
   });
 }
-</script>
+  </script>
 <script>
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v53';
+const APP_VER = 'v54';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8080,7 +8083,7 @@ function renderCredits() {
 /* 检查更新：有 Service Worker 就让它去拉新包，没有就直接比 sw.js 里的版本号 */
 async function fetchRemoteVer() {
   try {
-    const r = await fetch('./sw.js?t=' + Date.now(), { cache: 'no-store' });
+    const r = await fetch('./sw2.js?t=' + Date.now(), { cache: 'no-store' });
     const t = await r.text();
     const m = t.match(/VER\s*=\s*['"]([^'"]+)['"]/);
     return m ? m[1] : null;
@@ -8090,22 +8093,33 @@ async function checkUpdate() {
   toast('正在检查更新…');
   const reg = window.__swReg;
   try {
+    /* 1. 先看线上 sw2.js 的版本号，比本地新就直接硬刷新（带 ?r= 参数绕过一切缓存） */
+    const remote = await fetchRemoteVer();
+    if (remote && remote !== APP_VER) {
+      toast('发现新版 ' + remote + '，正在更新…');
+      if (reg) { try { await reg.update(); } catch (e) { } }
+      setTimeout(function () { pwaHardReload(remote); }, 600);
+      return;
+    }
+    /* 2. 版本号一致，再让 SW 自己 check 一次（可能只是缓存旧页面） */
     if (reg) {
       await reg.update().catch(function () { });
-      await new Promise(function (r) { setTimeout(r, 1200); });
+      await new Promise(function (r) { setTimeout(r, 900); });
       const waiting = reg.waiting || reg.installing;
       if (waiting) {
         toast('发现新版本，正在切换…');
         try { waiting.postMessage('skip-waiting'); } catch (e) { }
-        setTimeout(function () { location.reload(); }, 900);
+        let done = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () { done = true; });
+        setTimeout(function () { if (!done) pwaHardReload(); }, 2200);
         return;
       }
-    }
-    const remote = await fetchRemoteVer();
-    if (remote && remote !== APP_VER) {
-      toast('发现新版 ' + remote + '，正在刷新…');
-      setTimeout(function () { location.href = location.pathname + '?v=' + encodeURIComponent(remote); }, 700);
-      return;
+      /* 3. 没新 SW，但页面可能被旧缓存卡住：强制再走一次网络 */
+      if (navigator.serviceWorker.controller) {
+        toast('页面已刷新，正在拉最新内容…');
+        setTimeout(function () { pwaHardReload(); }, 500);
+        return;
+      }
     }
     toast('已是最新版本 ' + APP_VER);
   } catch (e) { toast('检查失败，稍后再试'); }
