@@ -9,8 +9,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="cxxi">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#EDEDED">
-<meta name="theme-color" content="#EDEDED" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -55,6 +55,10 @@ img{display:block}
 .app{
   position:relative;width:100%;max-width:480px;height:100%;
   background:var(--bg);overflow:hidden;display:flex;flex-direction:column;
+}
+/* 顶部一段纯白：iOS 状态栏那条是系统画的白条，页面顶部也白，两者就接成一块 */
+html:not([data-skin="night"]) .app{
+  background:linear-gradient(180deg,#FFFFFF 0px,#FFFFFF 96px,rgba(255,255,255,0) 320px),var(--bg);
 }
 @media (min-width:620px){
   body{background:linear-gradient(160deg,#e8e8ea,#d9dade);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -2545,7 +2549,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v75';
+const APP_VER = 'v76';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2587,25 +2591,14 @@ function rgbToHex(c) {
   return '#' + h(p[0]) + h(p[1]) + h(p[2]);
 }
 function syncThemeColor() {
+  /* 页面顶部现在是纯白（见 .app 的渐变），状态栏那条系统画的白条正好接成一块；
+     夜间跟随预设变深。iOS 只在启动时读一次，所以静态 meta 也写了同样的值。 */
   try {
-    const metas = document.querySelectorAll('meta[name=theme-color]');
-    if (!metas.length) return;
-    let color = '';
-    const chat = document.getElementById('vChat');
-    const inChat = chat && chat.classList.contains('show');
-    if (inChat) {
-      color = rgbToHex(getComputedStyle(chat).backgroundColor);
-    } else {
-      const tab = document.querySelector('.tabview.active');
-      if (tab) color = rgbToHex(getComputedStyle(tab).backgroundColor);
-    }
-    if (!color) {
-      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-      color = /^#/.test(bg) ? bg : (S.settings.skin.preset === 'night' ? '#17171B' : '#F7F7F7');
-    }
-    metas.forEach(function (m) {
+    const night = S.settings.skin.preset === 'night';
+    const color = night ? '#141416' : '#FFFFFF';
+    document.querySelectorAll('meta[name=theme-color]').forEach(function (m) {
       const media = m.getAttribute('media') || '';
-      if (media.indexOf('dark') >= 0) m.setAttribute('content', S.settings.skin.preset === 'night' ? color : '#141416');
+      if (media.indexOf('dark') >= 0) m.setAttribute('content', night ? color : '#141416');
       else m.setAttribute('content', color);
     });
   } catch (e) { }
