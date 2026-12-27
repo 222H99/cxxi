@@ -3461,7 +3461,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v120';
+const APP_VER = 'v121';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11159,6 +11159,7 @@ async function qqLogout() {
   m.qqCookie = ''; m.qqNick = ''; m.qqAvatar = '';
   musicSave();
   qqQrHide();
+  _qqPlCache = null;
   toast('已退出 QQ 音乐（本机登录态已清空）');
   renderQqPage();
   qqLoadPage();
@@ -11644,12 +11645,18 @@ function renderMusic() {
   const n = m.tracks.length;
   const u = neUser(), ck = !!neCookie();
   const cur = muTrack();
-  if ($('#muSub')) $('#muSub').textContent = (u && u.nickname) ? u.nickname : '我的歌单';
+  const qOn = !!m.qqCookie;
+  const qNick = m.qqNick || (m.qqUin ? ('QQ ' + m.qqUin) : 'QQ 音乐');
+  const topName = (u && u.nickname) ? u.nickname : (qOn ? qNick : '');
+  if ($('#muSub')) $('#muSub').textContent = topName || '我的歌单';
   const ava = (u && u.avatar)
     ? '<div class="mu-me-ava"><img src="' + esc(u.avatar) + '" alt=""></div>'
-    : '<div class="mu-me-ava">' + ((u && u.nickname) ? esc(String(u.nickname).slice(0, 1)) : svg('music')) + '</div>';
+    : (qOn && m.qqAvatar)
+      ? '<div class="mu-me-ava"><img src="' + esc(m.qqAvatar) + '" alt=""></div>'
+      : '<div class="mu-me-ava">' + (topName ? esc(String(topName).slice(0, 1)) : svg('music')) + '</div>';
   const sub = (u && u.nickname)
     ? ('网易云 · ' + u.nickname + ' · ' + n + ' 首')
+    : qOn ? ('QQ 音乐 · ' + qNick + ' · ' + n + ' 首')
     : (n ? (n + ' 首 · 存在这台设备上') : '搜歌、导入链接都能听');
   const hero = '<div class="mu-hero"><div class="mu-hero-in">' +
     '<div class="mu-me">' + ava + '<div class="mu-me-tx"><h2>我的音乐</h2><p>' + esc(sub) + '</p></div></div>' +
@@ -11657,7 +11664,7 @@ function renderMusic() {
     '<button class="mu-pill main" id="muPlayAll">' + svg('play', 'sm') + '播放全部</button>' +
     '<button class="mu-pill ghost" id="muSearchBtn">' + svg('search', 'sm') + '搜索</button>' +
     '<button class="mu-pill ghost" id="muNeBtn">' + (ck ? '网易云' : '登录网易云') + '</button>' +
-    '<button class="mu-pill ghost" id="muQqBtn">' + (qqHas() ? 'QQ 音乐' : 'QQ 音乐登录') + '</button>' +
+    '<button class="mu-pill ghost" id="muQqBtn">' + (qOn ? qNick : (qqHas() ? 'QQ 音乐' : 'QQ 音乐登录')) + '</button>' +
     '</div></div></div>';
   let listHtml = '';
   if (!n) {
@@ -11676,7 +11683,7 @@ function renderMusic() {
       }).join('') + '</div>' +
       '<div class="list-note">点一下播放 · 长按可以删除</div>';
   }
-  body.innerHTML = hero + listHtml + '<div id="muPlBox"></div>';
+  body.innerHTML = hero + listHtml + '<div id="muQqPlBox"></div><div id="muPlBox"></div>';
   if (neCookie()) setTimeout(function () { try { neFillMyLists(); } catch (e) { } }, 60); else neFillMyLists();
   if ($('#muPlayAll')) $('#muPlayAll').onclick = function () { if (!musicS().tracks.length) return openMusicSearch(); muLoad(0, true); };
   if ($('#muSearchBtn')) $('#muSearchBtn').onclick = openMusicSearch;
@@ -11702,6 +11709,7 @@ function renderMusic() {
     musicSave(); renderMusic(); muPaint(); renderMuMini();
     toast('已删除');
   });
+  try { qqFillMyLists(); } catch (e) { }
 }
 function openMusic() { renderMusic(); openPage('pageMusic'); renderMuMini(); }
 function openMusicPlay() {
@@ -12010,6 +12018,32 @@ async function neFillMyLists() {
   $$('#muPlBox [data-mpl]').forEach(function (row) {
     row.onclick = function () { const p = list[+row.dataset.mpl]; if (p) neImportPlaylist(p.id, p.name); };
   });
+}
+let _qqPlCache = null;
+async function qqFillMyLists(force) {
+  const box = $('#muQqPlBox'); if (!box) return;
+  const c = qqCfg();
+  if (!c.cookie) { box.innerHTML = ''; return; }
+  if (!force && _qqPlCache && (Date.now() - _qqPlCache.ts) < 60000) { paint(_qqPlCache.list); return; }
+  let list = [];
+  try { list = await qqMyLists(); } catch (e) { box.innerHTML = ''; return; }
+  _qqPlCache = { ts: Date.now(), list: list };
+  paint(list);
+  function paint(rows) {
+    const b2 = $('#muQqPlBox'); if (!b2) return;
+    if (!rows || !rows.length) { b2.innerHTML = ''; return; }
+    const m2 = musicS();
+    const iv = new Set(m2.tracks.filter(function (t) { return t.pl; }).map(function (t) { return String(t.pl); }));
+    b2.innerHTML = '<div class="mu-sec"><b>我的 QQ 音乐歌单</b><span>点一下整单导入</span></div><div class="mu-list">' +
+      rows.map(function (p, i) {
+        return '<div class="mu-row" data-qpl="' + i + '">' + muCovHTML({ title: p.name, cover: p.cover }) +
+          '<div class="mu-meta"><div class="mu-name">' + esc(p.name) + '</div><div class="mu-art">' + (p.count || 0) + ' 首</div></div>' +
+          '<div class="mu-right">' + (iv.has(p.id) ? '<span style="font-size:11px;color:var(--sub)">已导入</span>' : svg('plus', 'xs')) + '</div></div>';
+      }).join('') + '</div>';
+    $$('#muQqPlBox [data-qpl]').forEach(function (row) {
+      row.onclick = function () { const p = rows[+row.dataset.qpl]; if (p) qqImportPlaylist(p.id, p.name); };
+    });
+  }
 }
 async function muImportFromText(text) {
   const m = musicS();
