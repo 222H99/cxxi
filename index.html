@@ -1503,16 +1503,20 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .call-card .cbtn.ok{background:var(--accent);color:#fff}
 .call-card .cbtn.no{background:rgba(0,0,0,.07);color:#333}
 .call-card .mr{display:none;align-items:center;gap:9px}
-/* 通话小窗：圆形球，头像占满，计时挂在球下方，右下角红色挂断 */
-.call-card.mini{width:78px;height:78px;padding:0;border-radius:50%;text-align:center;overflow:visible;background:rgba(255,255,255,.92)}
+/* 通话小窗：和音乐小窗一样缩成一颗干净的小圆球 */
+.call-card.mini{width:58px;height:58px;padding:0;border-radius:50%;text-align:center;overflow:visible;
+  background:transparent;border:0;box-shadow:none}
 .call-card.mini .csub,.call-card.mini .cbtns,.call-card.mini .ch,.call-card.mini .big-wrap{display:none}
-.call-card.mini .mr{display:block;position:relative;width:78px;height:78px;padding:0;gap:0}
-.call-card.mini .mr .cava{position:absolute;left:0;top:0;width:78px;height:78px;margin:0;font-size:27px;border-radius:50%}
+.call-card.mini .mr{display:block;position:relative;width:58px;height:58px;padding:0;gap:0}
+.call-card.mini .mr .cava{position:absolute;left:0;top:0;width:58px;height:58px;margin:0;font-size:20px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.9);box-shadow:0 8px 20px rgba(0,0,0,.26);overflow:hidden}
 .call-card.mini .cname{display:none}
-.call-card.mini .ctimer{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);margin:0;min-height:0;
-  font-size:10px;font-weight:600;padding:1px 8px;border-radius:10px;background:rgba(0,0,0,.62);color:#fff;white-space:nowrap}
-.call-card.mini .mr .hang{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;border-radius:50%;padding:0;font-size:11px;
-  box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.call-card.mini .ctimer{position:absolute;left:0;right:0;bottom:2px;margin:0;min-height:0;transform:none;
+  font-size:9px;font-weight:700;letter-spacing:.02em;color:#fff;background:none;text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap}
+.call-card.mini .mr .hang{position:absolute;right:-3px;top:-3px;bottom:auto;width:20px;height:20px;border-radius:50%;padding:0;
+  font-size:0;line-height:0;background:#E64340;box-shadow:0 2px 6px rgba(0,0,0,.28)}
+.call-card.mini .mr .hang::after{content:'×';font-size:13px;line-height:20px;font-weight:600;display:block;color:#fff}
+.call-overlay.mini .call-card{box-shadow:none}
 .call-card .mr .hang{flex:0 0 auto;height:26px;padding:0 9px;border-radius:8px;background:#E64340;color:#fff;font-size:11px;font-weight:600;border:0;cursor:pointer}
 
 [data-skin="night"] .call-card{background:rgba(38,38,42,.88);border-color:rgba(255,255,255,.10)}
@@ -2551,7 +2555,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v95';
+const APP_VER = 'v96';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
