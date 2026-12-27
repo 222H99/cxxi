@@ -2559,7 +2559,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v99';
+const APP_VER = 'v100';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3550,6 +3550,9 @@ function pickReply(chat) {
 function scheduleReply() {
   if (!S.settings.autoReply) return;
   const n = clamp(parseInt(S.settings.replyCount, 10) || 1, 1, 5);
+  /* 回复账本：我只管把自己发的消息记进账，TA 主动发过来的另外算，绝不抵扣 */
+  S.replyDebt = Math.max(0, Number(S.replyDebt) || 0) + n;
+  S.replyDone = Math.max(0, Number(S.replyDone) || 0);
   const chatId = S.chatId;
   let acc = 0;
   for (let i = 0; i < n; i++) {
@@ -3577,7 +3580,12 @@ async function deliverReply(chatId) {
   const joinCount = clamp(parseInt(S.settings.joinCount, 10) || 2, 2, 5);
   const pct = k => Math.random() * 100 < (S.settings[k] == null ? 5 : Number(S.settings[k]));
   const RED_AMT = [5.2, 6.66, 8.88, 9.99, 13.14, 20, 52, 66.6, 88.88, 131.4, 200, 520];
-  if (pct('callRate') && !Call.on) { openCall({ dir: 'in' }); return; }
+  if (pct('callRate') && !Call.on) {
+    openCall({ dir: 'in' });
+    /* 电话只是额外动作，这条回复不能被吞掉，1.6 秒后补回来 */
+    setTimeout(function () { try { deliverReply(chat.id); } catch (e) { } }, 1600);
+    return;
+  }
   if (Math.random() * 100 < patRate) {
     const pool = patPool();
     const txt = pool[Math.floor(Math.random() * pool.length)];
@@ -3624,6 +3632,8 @@ async function deliverReply(chatId) {
     if (lastMine) m.quote = { side: 'me', name: S.settings.myName || '我', text: previewText(lastMine), id: lastMine.id };
   }
   await dbPut('messages', m);
+  S.replyDebt = Math.max(0, (Number(S.replyDebt) || 0) - 1);
+  S.replyDone = (Number(S.replyDone) || 0) + 1;
   const mcEl = document.getElementById('miniChat');
   const miniOpen = !!(mcEl && mcEl.classList.contains('show'));
   const viewing = S.chatId === chat.id && $('#vChat').classList.contains('show');
