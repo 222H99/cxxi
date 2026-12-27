@@ -36,6 +36,8 @@
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html{background:#EDEDED}
+@media (prefers-color-scheme: dark){html{background:#121216}}
 body{
   margin:0;background:#EDEDED;color:var(--text);
   font-family:var(--app-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif);
@@ -539,8 +541,8 @@ body.is-booting #tabbar{
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-body.is-booting .tv-body{opacity:.001;transition:none}
-body.booted .tv-body{opacity:1;transition:opacity .18s ease}
+/* 首屏只认「成品态」：渲染没完成前 #app 整块不可见，露出来时已经排好版，不再淡入 */
+body:not(.booted) #app{visibility:hidden}
 .bub-prev{margin:8px 12px 4px;padding:12px 10px;border-radius:16px;background:rgba(255,255,255,.45);
   border:.5px solid rgba(255,255,255,.75);box-shadow:0 1px 3px rgba(40,44,54,.05);display:flex;flex-direction:column;gap:9px}
 [data-skin="night"] .bub-prev{background:rgba(44,44,50,.55);border-color:rgba(255,255,255,.10)}
@@ -1318,6 +1320,11 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 #miniChat .mc-foot input{flex:1;min-width:0;border:0;background:rgba(0,0,0,.05);border-radius:12px;padding:9px 12px;font-size:12.5px;color:#111;outline:none}
 #miniChat .mc-send{font-size:12.5px;font-weight:600;color:#fff;background:#8A8F98;border-radius:11px;padding:9px 13px}
 [data-skin="night"] #miniChat{background:rgba(34,34,38,.95);border-color:rgba(255,255,255,.1)}
+#miniChat.hasbg{background-color:rgba(255,255,255,.34);background-size:cover;background-position:center;background-repeat:no-repeat}
+#miniChat.hasbg .mc-body .mc-m.ta{background:rgba(255,255,255,.72)}
+#miniChat.hasbg .mc-body .mc-m.me{background:var(--my-bubble,#DDE1E4);opacity:.94}
+[data-skin="night"] #miniChat.hasbg{background-color:rgba(18,18,22,.42);border-color:rgba(255,255,255,.12)}
+[data-skin="night"] #miniChat.hasbg .mc-body .mc-m.ta{background:rgba(58,58,64,.78);color:#EDEFF3}
 [data-skin="night"] #miniChat .mc-name{color:#F1F2F4}
 [data-skin="night"] #miniChat .mc-body .mc-m.ta{background:#2C2C31;color:#EDEDED}
 [data-skin="night"] #miniChat .mc-body .mc-m.me{background:#4A4F57;color:#F2F3F5}
@@ -2012,7 +2019,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
 }
 </style>
 </head>
-<body>
+<body class="is-booting" data-locked="1">
 <div class="lock" id="lockScreen">
   <div class="lk-mid">
     <svg class="lk-ico" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4.6" y="10.4" width="14.8" height="9.8" rx="2.8"/><path d="M8.1 10.4V7.9a3.9 3.9 0 0 1 7.8 0v2.5"/></svg>
@@ -3388,7 +3395,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v105';
+const APP_VER = 'v106';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10234,7 +10241,7 @@ function lkKey(k) {
     el.classList.add('hide');
     setTimeout(function () {
       el.style.display = 'none';
-      document.body.removeAttribute('data-locked');
+      revealApp();
     }, 340);
     try { unlockAudio(); } catch (e) { }
     /* 解锁瞬间也压一下磨砂：等桌面卡片排好版再一起淡入，不会先叠成一团 */
@@ -10246,17 +10253,15 @@ function lkKey(k) {
   setTimeout(function () { el.classList.remove('shake'); lkBuf = ''; lkPaint(); }, 440);
 }
 function settleHome() {
-  if (!document.querySelector('.tv-body')) return;
-  document.body.classList.add('is-booting');
-  document.body.classList.remove('booted');
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () {
-      setTimeout(function () {
-        document.body.classList.remove('is-booting');
-        document.body.classList.add('booted');
-      }, 140);
-    });
-  });
+  /* 解锁后直接呈现成品，不再「先压磨砂再淡入」，否则会闪一屏骨架 */
+  return;
+}
+
+/* 首屏闸门：渲染没完成前不许露出 #app，否则会先闪一屏空骨架 */
+let __bootDone = false, __pendingReveal = false;
+function revealApp() {
+  if (!__bootDone) { __pendingReveal = true; return; }
+  document.body.removeAttribute('data-locked');
 }
 function lockNow() {
   const el = document.getElementById('lockScreen');
@@ -10294,7 +10299,7 @@ function lockInit() {
   if (document.getElementById('lkCancel')) document.getElementById('lkCancel').onclick = function () { toast('需要密码才能进入'); };
   let done = false;
   try { done = localStorage.getItem(LOCK_KEY) === '1' || localStorage.getItem(LOCK_KEY + '_seen') === '1'; } catch (e) { }
-  if (done) { el.style.display = 'none'; document.body.removeAttribute('data-locked'); return; }
+  if (done) { el.style.display = 'none'; revealApp(); return; }
   /* localStorage 里没有，再问一次 IndexedDB（可能只是被清了缓存） */
   if (lockMarkRead) {
     Promise.all([lockMarkRead(), lockSeenOnce()]).then(function (rs) {
@@ -10303,7 +10308,7 @@ function lockInit() {
         try { localStorage.setItem(LOCK_KEY + '_seen', '1'); } catch (e) { }
         try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { }
         el.style.display = 'none';
-        document.body.removeAttribute('data-locked');
+        revealApp();
       } else {
         el.style.display = 'flex';
         requestAnimationFrame(function () { el.classList.add('show'); });
@@ -10695,6 +10700,18 @@ function renderMiniChat() {
     av.style.color = '#fff';
     av.textContent = String(chat.name || 'T').slice(0, 1);
   }
+  /* 小窗也铺上设置好的背景：会话自己的优先，没有就用皮肤里的聊天背景 */
+  (function () {
+    const skinBg = (S.settings.skin && S.settings.skin.bgAsset) ? ASSET_URLS.get(S.settings.skin.bgAsset) : '';
+    const bg = (chat.bgAsset ? ASSET_URLS.get(chat.bgAsset) : '') || skinBg || '';
+    if (bg) {
+      el.style.backgroundImage = 'url("' + bg + '")';
+      el.classList.add('hasbg');
+    } else {
+      el.style.backgroundImage = '';
+      el.classList.remove('hasbg');
+    }
+  })();
   const subEl = document.getElementById('mcSub');
   if (subEl) subEl.textContent = openMiniChat._sub || '快速回一句 · 回车发送';
   document.getElementById('mcName').textContent = chatRemark(chat);
@@ -11706,19 +11723,25 @@ async function init() {
     window.addEventListener('pagehide', function () { try { callSave(true); } catch (e) { } });
     window.addEventListener('beforeunload', function () { try { callSave(true); } catch (e) { } });
     scrollBottom();
-    /* 两帧之后布局已经稳了，再放磨砂 + 淡入 */
+    __bootDone = true;
+    /* 两帧之后布局已经稳了，一次性交成品；放行 app 必须晚于 booted，否则会露出半截骨架 */
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        setTimeout(function () {
-          document.body.classList.remove('is-booting');
-          document.body.classList.add('booted');
-        }, 120);
+        document.body.classList.remove('is-booting');
+        document.body.classList.add('booted');
+        if (__pendingReveal) { __pendingReveal = false; document.body.removeAttribute('data-locked'); }
       });
     });
     setInterval(function () { if (!document.hidden) { try { ensureDayCard(); } catch (e) { } } }, 60000);
     if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { } }
   } catch (e) {
     console.error(e);
+    try {
+      __bootDone = true;
+      document.body.removeAttribute('data-locked');
+      document.body.classList.remove('is-booting');
+      document.body.classList.add('booted');
+    } catch (e2) { }
     toast('初始化失败：' + (e && e.message ? e.message : e), 4000);
   }
 }
