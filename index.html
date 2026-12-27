@@ -3464,7 +3464,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v123';
+const APP_VER = 'v124';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3781,7 +3781,14 @@ function applySkin() {
   /* 状态栏/电量栏跟随站点配色：iOS 夜间用 black-translucent（透明，透出顶栏自己的玻璃色）、白天用 default（白条黑字），
      不用 black——那是实心纯黑条，跟顶栏对不上（装到主屏后重开一次生效） */
   const sbm = document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');
-  if (sbm) sbm.setAttribute('content', presetSafe === 'night' ? 'black-translucent' : 'default');
+  const _wantSb = presetSafe === 'night' ? 'black-translucent' : 'default';
+  if (sbm && sbm.getAttribute('content') !== _wantSb) {
+    sbm.setAttribute('content', _wantSb);
+    /* iOS 装到主屏后状态栏样式只在冷启动读一次，运行时切换不会立刻变，
+       提示一句，免得看到「白天界面 + 黑条」这种半新半旧的样子 */
+    if (window.__sbInited) { try { toast('状态栏样式已切换，回桌面把 cxxi 划掉重开一次才生效'); } catch (e) { } }
+  }
+  window.__sbInited = true;
   try { localStorage.setItem('wx_skin_v1', presetSafe === 'night' ? 'night' : 'day'); } catch (e) { }
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
