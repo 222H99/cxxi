@@ -2577,7 +2577,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v102';
+const APP_VER = 'v103';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8759,6 +8759,14 @@ function renderCredits() {
         '由 TA 提供 AI 指令，帮忙把扫码登录实现出来。') +
       block('美化（导入文件套用站点样式）', '「泡泡信号」作者 @不要吃甲鱼 <span class="cr-id">ID Yulllp333</span>',
         '这套美化导入的思路借鉴于「泡泡信号」，致谢。') +
+    '</div>' +
+    '<div class="cr-notice" style="margin-top:2px">' +
+      '<div class="cr-nh">反馈与联系</div>' +
+      '<div class="cr-nd">有问题、想提建议，或者发现被二传的副本，都可以来找我。</div>' +
+      '<div class="cr-nitem"><div class="cr-ni">QQ</div><div class="cr-nb">' +
+        '<div class="cr-nt">@Zoez-07.26</div><div class="cr-nx">656356930</div></div></div>' +
+      '<div class="cr-nitem"><div class="cr-ni">小红书</div><div class="cr-nb">' +
+        '<div class="cr-nt">@此用户因不学习被抓了</div><div class="cr-nx">ID zoez0726</div></div></div>' +
     '</div>' +
     '<div class="cr-foot">以上仅作来源说明。本站为个人自用、纯本地存储、完全免费，禁止二传二改，未成年人请勿使用。</div>';
 }
