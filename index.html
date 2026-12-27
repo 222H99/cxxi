@@ -3461,7 +3461,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v118';
+const APP_VER = 'v119';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11228,7 +11228,7 @@ async function qqLoadPage() {
   }
   if (st) st.textContent = '正在读取歌单…';
   if (qrBox) qrBox.style.display = 'none';
-  const nick = m0.qqNick || ('QQ ' + (m0.qqUin || ''));
+  const nick = m0.qqNick || (m0.qqUin ? ('QQ ' + m0.qqUin) : 'QQ 音乐');
   const pic = m0.qqAvatar || '';
   if (me) {
     me.innerHTML = '<div class="nl-me">' +
