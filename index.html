@@ -1957,6 +1957,15 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
 .qq-in{width:100%;border:0;border-radius:12px;background:rgba(0,0,0,.05);padding:11px 12px;font-size:13.5px;color:#111;outline:none;font-family:inherit}
 .qq-ta{width:100%;min-height:66px;border:0;border-radius:12px;background:rgba(0,0,0,.05);padding:11px 12px;font-size:12.5px;line-height:1.5;color:#111;outline:none;resize:none;font-family:inherit}
 [data-skin="night"] .qq-in,[data-skin="night"] .qq-ta{background:rgba(255,255,255,.08);color:#EDEFF3}
+.qq-qrbox{margin-top:14px;padding:14px;border-radius:16px;background:rgba(255,255,255,.9);text-align:center}
+[data-skin="night"] .qq-qrbox{background:rgba(255,255,255,.92)}
+.qq-qrbox img{width:172px;height:172px;image-rendering:pixelated;border-radius:8px;display:block;margin:0 auto}
+.qq-qrtip{margin-top:9px;font-size:12px;color:#5c6169;line-height:1.6}
+.qq-qrtip b{color:#141414}
+.qq-fold{margin-top:14px;font-size:12px;color:#8b9098;display:flex;justify-content:space-between;align-items:center;padding:6px 2px;cursor:pointer}
+.qq-fold span{font-size:10px;transition:transform .2s}
+.qq-fold.open span{transform:rotate(180deg)}
+.qq-out{margin-left:auto;border:0;background:rgba(0,0,0,.06);color:#5c6169;font-size:11.5px;padding:6px 11px;border-radius:9px;font-family:inherit}
 .qq-srow{display:flex;gap:8px;margin-top:9px}
 .qq-srow .qq-in{flex:1}
 .qq-stat{font-size:12px;color:#8b9098;line-height:1.6;padding:10px 4px 2px}
@@ -2443,13 +2452,22 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
           <div class="qq-card" style="margin-top:10px">
             <div class="qq-t">服务地址</div>
             <input id="qqApi" class="qq-in" placeholder="https://你的服务域名" autocomplete="off" spellcheck="false">
-            <div class="qq-t" style="margin-top:12px">Cookie</div>
-            <textarea id="qqCookie" class="qq-ta" placeholder="粘贴 y.qq.com 登录后的整段 Cookie"></textarea>
-            <div class="qq-t" style="margin-top:12px">QQ 号</div>
-            <input id="qqUin" class="qq-in" placeholder="用来读你自己的歌单，例如 123456789" inputmode="numeric" autocomplete="off">
-            <div class="mu-acts" style="margin-top:14px">
-              <button class="mu-pill main" id="qqSave">保存并验证</button>
-              <button class="mu-pill ghost" id="qqLoad">读取我的歌单</button>
+            <div class="mu-acts" style="margin-top:12px">
+              <button class="mu-pill main" id="qqQrBtn">扫码登录</button>
+              <button class="mu-pill ghost" id="qqQrRefresh">刷新二维码</button>
+            </div>
+            <div class="qq-qrbox" id="qqQrBox" style="display:none">
+              <img id="qqQrImg" alt="QQ 登录二维码">
+              <div class="qq-qrtip" id="qqQrTip">用手机 QQ 扫一扫</div>
+            </div>
+            <div class="qq-fold" id="qqFold">手动填 Cookie（不用扫码时）<span>▾</span></div>
+            <div id="qqManual" style="display:none">
+              <textarea id="qqCookie" class="qq-ta" placeholder="粘贴 y.qq.com 登录后的整段 Cookie"></textarea>
+              <div class="qq-t" style="margin-top:10px">QQ 号</div>
+              <input id="qqUin" class="qq-in" placeholder="用来读你自己的歌单，例如 123456789" inputmode="numeric" autocomplete="off">
+              <div class="mu-acts" style="margin-top:12px">
+                <button class="mu-pill main" id="qqSave">保存并验证</button>
+              </div>
             </div>
           </div>
           <div id="qqPlBox"></div>
@@ -2459,7 +2477,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
             <button class="mu-pill main" id="qqGo">搜索</button>
           </div>
           <div id="qqRes"></div>
-          <div class="nl-note">· 这个页面只能连你自己部署的 QQ 音乐 API（见交付的部署包），站点不代存任何账号。<br>· Cookie 只保存在这台设备的浏览器里，随时可以在上面清空。<br>· 没配也能用：搜歌走公开接口，只有「自己的歌单」必须登录。</div>
+          <div class="nl-note">· 扫码由你自己的那台服务完成，登录态只存在服务上，站点不存任何账号。<br>· 想退出：上面用户卡右边点「退出」，服务端会立刻清掉 Cookie。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
         </div>
       </div>
     </section>
@@ -3442,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v108';
+const APP_VER = 'v109';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10975,7 +10993,22 @@ function qqCfg() {
   const m = musicS();
   return { api: String(m.qqApi || '').replace(/\/+$/, ''), cookie: String(m.qqCookie || ''), uin: String(m.qqUin || '') };
 }
-function qqHas() { const c = qqCfg(); return !!(c.api && c.cookie && c.uin); }
+function qqHas() { return !!qqCfg().api; }
+async function qqReq(path, ms) {
+  const c = qqCfg();
+  if (!c.api) throw new Error('还没填服务地址');
+  const sep = path.indexOf('?') >= 0 ? '&' : '?';
+  const url = c.api + path + (c.cookie ? (sep + 'cookieStr=' + encodeURIComponent(c.cookie)) : '');
+  let ctl = null, to = 0;
+  try { ctl = new AbortController(); to = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, ms || 20000); } catch (e) { }
+  try {
+    const r = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    return j || {};
+  } finally { if (to) clearTimeout(to); }
+}
 function qqErrMsg(e) { return (e && e.message) ? e.message : '连接失败'; }
 async function qqGet(path, params, ms) {
   const c = qqCfg();
@@ -11010,36 +11043,22 @@ async function qqSongUrl(mid) {
   const k = String(mid || '');
   const c = qqUrlCache[k];
   if (c && Date.now() - c.ts < 8 * 60 * 1000) return c;
-  const r = await qqGet('/song/urls', { id: k }, 15000);
-  const d = (r && r.data) || {};
-  let url = d[k] || '';
-  if (!url) { const ks = Object.keys(d); if (ks.length) url = d[ks[0]]; }
-  const out = { url: url || '', ts: Date.now() };
+  const d = await qqReq('/songurl?mid=' + encodeURIComponent(k), 15000);
+  const out = { url: (d && d.url) || '', ts: Date.now() };
   qqUrlCache[k] = out;
   return out;
 }
 async function qqProfile() {
-  const c = qqCfg();
-  const r = await qqGet('/user/detail', { id: c.uin }, 15000);
-  if (r && Number(r.result) === 301) throw new Error('Cookie 已失效，请重新复制');
-  return (r && r.data) || null;
+  const d = await qqReq('/me', 12000);
+  return { nickname: d.nick || ('QQ ' + (d.uin || '')), headpic: d.avatar || '', uin: d.uin || '' };
 }
 async function qqMyLists() {
-  const c = qqCfg();
-  const r = await qqGet('/user/songlist', { id: c.uin }, 15000);
-  const d = (r && r.data) || {};
-  const list = d.list || d.disslist || [];
-  return list.filter(function (x) { return x && (x.dissid || x.tid); }).map(function (x) {
-    return {
-      id: String(x.dissid || x.tid), name: x.dissname || x.name || '歌单',
-      cover: x.logo || x.diss_cover || '', count: x.song_count || x.songnum || 0
-    };
-  });
+  const d = await qqReq('/playlists', 15000);
+  return ((d && d.list) || []).filter(function (x) { return x && x.id; });
 }
 async function qqPlaylistSongs(disstid) {
-  const r = await qqGet('/songlist', { id: String(disstid) }, 20000);
-  const d = (r && r.data) || {};
-  return (d.songlist || []).map(qqRowSong).filter(function (t) { return t.mid; });
+  const d = await qqReq('/playlist?id=' + encodeURIComponent(String(disstid)), 25000);
+  return ((d && d.songs) || []).filter(function (t) { return t && t.mid; });
 }
 async function qqImportPlaylist(id, name) {
   toast('正在读取「' + (name || 'QQ 歌单') + '」…');
@@ -11060,26 +11079,80 @@ async function qqImportPlaylist(id, name) {
   toast(add ? ('已导入 ' + add + ' 首') : '这个歌单已经在里面了', 2200);
 }
 function qqReload() { return qqLoadPage(); }
+let qqQrTimer = 0, qqQrKey = '';
+function qqQrStop() { if (qqQrTimer) { clearInterval(qqQrTimer); qqQrTimer = 0; } }
+function qqQrHide() { qqQrStop(); qqQrKey = ''; const b = $('#qqQrBox'); if (b) b.style.display = 'none'; }
+async function qqQrLogin() {
+  const c = qqCfg();
+  if (!c.api) { toast('先填上面的服务地址'); return; }
+  const box = $('#qqQrBox'), tip = $('#qqQrTip'), img = $('#qqQrImg');
+  if (box) box.style.display = '';
+  if (tip) tip.textContent = '正在取二维码…';
+  let d = null;
+  try { d = await qqReq('/qr/new', 20000); }
+  catch (e) { if (tip) tip.innerHTML = '取二维码失败：' + esc(qqErrMsg(e)); return; }
+  if (!d || !d.img) { if (tip) tip.textContent = (d && d.error) || '取二维码失败'; return; }
+  qqQrKey = d.key || '';
+  if (img) img.src = d.img;
+  if (tip) tip.innerHTML = '<b>用手机 QQ 扫一扫</b><br>扫完在手机上点确认，这里会自动进去';
+  qqQrStop();
+  qqQrTimer = setInterval(qqQrPoll, 2500);
+}
+async function qqQrPoll() {
+  if (!qqQrKey) return qqQrStop();
+  const tip = $('#qqQrTip');
+  let d = null;
+  try { d = await qqReq('/qr/check?key=' + encodeURIComponent(qqQrKey), 15000); } catch (e) { return; }
+  if (!d) return;
+  if (d.code === '66') return;
+  if (d.code === '67') { if (tip) tip.innerHTML = '<b>已扫码，请在手机上点确认</b>'; return; }
+  if (d.code === '65') { qqQrStop(); if (tip) tip.innerHTML = '二维码过期了<br><b>点「刷新二维码」</b>'; return; }
+  if (d.code === '0') {
+    qqQrStop();
+    if (tip) tip.innerHTML = '<b>登录成功</b>' + (d.nick ? ('　' + esc(d.nick)) : '');
+    const box = $('#qqQrBox');
+    if (box) setTimeout(function () { box.style.display = 'none'; }, 1000);
+    toast('QQ 音乐已登录' + (d.nick ? ('：' + d.nick) : ''), 2200);
+    renderMusic();
+    qqLoadPage();
+    return;
+  }
+}
+async function qqLogout() {
+  try { await qqReq('/logout', 8000); } catch (e) { }
+  qqQrHide();
+  toast('已退出 QQ 音乐');
+  renderQqPage();
+  qqLoadPage();
+}
+function bindQqPage() {
+  if ($('#qqQrBtn')) $('#qqQrBtn').onclick = qqQrLogin;
+  if ($('#qqQrRefresh')) $('#qqQrRefresh').onclick = qqQrLogin;
+  if ($('#qqSave')) $('#qqSave').onclick = qqSaveCfg;
+  if ($('#qqGo')) $('#qqGo').onclick = qqShowRes;
+  if ($('#qqKw')) $('#qqKw').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); qqShowRes(); } };
+  if ($('#qqFold')) $('#qqFold').onclick = function () {
+    const box = $('#qqManual');
+    const open = box && box.style.display !== 'none';
+    if (box) box.style.display = open ? 'none' : '';
+    $('#qqFold').classList.toggle('open', !open);
+  };
+}
 function renderQqPage() {
   const c = qqCfg();
   const apiEl = $('#qqApi'), ckEl = $('#qqCookie'), uinEl = $('#qqUin');
   if (apiEl) apiEl.value = c.api;
   if (ckEl) ckEl.value = c.cookie;
   if (uinEl) uinEl.value = c.uin;
-  const me = $('#qqMe'), st = $('#qqStat'), box = $('#qqPlBox');
-  if (me) me.innerHTML = '';
+  const st = $('#qqStat'), box = $('#qqPlBox'), me = $('#qqMe');
   if (box) box.innerHTML = '';
+  if (me) me.innerHTML = '';
+  const qrBox = $('#qqQrBox');
+  if (qrBox) qrBox.style.display = 'none';
   if (st) {
-    st.innerHTML = !c.api ? '想听歌往下搜就行。想把「自己的歌单」整单导进来、要更好音质，才需要按交付里的教程部署一个小 API，把地址填在这。'
-      : ((c.cookie && c.uin) ? '配置已填，点「保存并验证」连一下。' : '还差 Cookie 或 QQ 号。');
+    st.innerHTML = !c.api ? '第一次用要填一次服务地址（见交付的教程），之后扫码就行。'
+      : '点「扫码登录」，用手机 QQ 扫一下；不想扫码就展开下面的手动 Cookie。';
   }
-}
-function bindQqPage() {
-  if ($('#qqSave')) $('#qqSave').onclick = qqSaveCfg;
-  if ($('#qqLoad')) $('#qqLoad').onclick = qqReload;
-  if ($('#qqGo')) $('#qqGo').onclick = qqShowRes;
-  if ($('#qqKw')) $('#qqKw').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); qqShowRes(); } };
-  if ($('#qqCookie')) $('#qqCookie').onblur = function () { };
 }
 function openQqPage() {
   renderQqPage();
@@ -11095,34 +11168,51 @@ async function qqSaveCfg() {
   try { await kvSet('music', m); } catch (e) { }
   toast('已保存');
   renderMusic();
-  if (qqHas()) qqLoadPage();
+  qqLoadPage();
 }
 async function qqLoadPage() {
-  const st = $('#qqStat'), box = $('#qqPlBox'), me = $('#qqMe');
-  if (!qqHas()) { if (st) st.textContent = '先填服务地址、Cookie、QQ 号，再点「保存并验证」。'; return; }
+  const st = $('#qqStat'), box = $('#qqPlBox'), me = $('#qqMe'), qrBox = $('#qqQrBox');
+  const c = qqCfg();
+  if (!c.api) {
+    if (st) st.textContent = '先填服务地址，再扫码。';
+    return;
+  }
+  if (box) box.innerHTML = '';
+  if (me) me.innerHTML = '';
   if (st) st.textContent = '正在连接…';
   let pf = null;
   try { pf = await qqProfile(); }
-  catch (e) { if (st) st.innerHTML = '连接失败：' + esc(qqErrMsg(e)); if (box) box.innerHTML = ''; return; }
-  const nick = (pf && (pf.nickname || pf.name)) || 'QQ 音乐用户';
-  const pic = (pf && (pf.headpic || pf.avatar)) || '';
+  catch (e) {
+    const msg = qqErrMsg(e);
+    if (/登录|401|unauth/i.test(msg)) {
+      if (st) st.innerHTML = '还没登录 QQ 音乐，点上面「扫码登录」用手机 QQ 扫一下。';
+    } else {
+      if (st) st.innerHTML = '连不上服务：' + esc(msg);
+    }
+    return;
+  }
+  if (qrBox) qrBox.style.display = 'none';
+  const nick = pf.nickname || 'QQ 音乐用户';
+  const pic = pf.headpic || '';
   if (me) {
     me.innerHTML = '<div class="nl-me">' +
       (pic ? '<div class="mu-me-ava"><img src="' + esc(pic) + '" alt=""></div>' : '<div class="mu-me-ava">' + svg('music') + '</div>') +
-      '<div class="nl-me-t"><b>' + esc(nick) + '</b><span>已连接 · ' + esc(qqCfg().uin) + '</span></div></div>';
+      '<div class="nl-me-t"><b>' + esc(nick) + '</b><span>已登录' + (pf.uin ? (' · ' + esc(pf.uin)) : '') + '</span></div>' +
+      '<button class="qq-out" id="qqOut">退出</button></div>';
   }
-  if (st) st.innerHTML = '连接正常：<b>' + esc(nick) + '</b>';
+  if ($('#qqOut')) $('#qqOut').onclick = qqLogout;
+  if (st) st.innerHTML = '';
   let list = [];
   try { list = await qqMyLists(); }
-  catch (e) { if (st) st.innerHTML = '连上了，但读歌单失败：' + esc(qqErrMsg(e)); return; }
+  catch (e) { if (st) st.innerHTML = '已登录，但读歌单失败：' + esc(qqErrMsg(e)); return; }
   if (!box) return;
-  if (!list.length) { box.innerHTML = '<div class="mu-empty" style="margin-top:12px">没读到歌单，确认 Cookie 没失效</div>'; return; }
+  if (!list.length) { box.innerHTML = '<div class="mu-empty" style="margin-top:12px">这个账号没有建过歌单，或接口没返回数据</div>'; return; }
   const m = musicS();
   const iv = new Set(m.tracks.filter(function (t) { return t.pl; }).map(function (t) { return String(t.pl); }));
   box.innerHTML = '<div class="mu-sec" style="margin-top:14px"><b>我的 QQ 音乐歌单</b><span>点一下整单导入</span></div><div class="mu-list">' +
     list.map(function (p, i) {
       return '<div class="mu-row" data-qqpl="' + i + '">' + muCovHTML({ title: p.name, cover: p.cover }) +
-        '<div class="mu-meta"><div class="mu-name">' + esc(p.name) + '</div><div class="mu-art">' + p.count + ' 首</div></div>' +
+        '<div class="mu-meta"><div class="mu-name">' + esc(p.name) + '</div><div class="mu-art">' + (p.count || 0) + ' 首</div></div>' +
         '<div class="mu-right">' + (iv.has(p.id) ? '<span style="font-size:11px;color:var(--sub)">已导入</span>' : svg('plus', 'xs')) + '</div></div>';
     }).join('') + '</div>';
   $$('#qqPlBox [data-qqpl]').forEach(function (row) {
