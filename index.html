@@ -2577,7 +2577,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v103';
+const APP_VER = 'v104';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -5108,22 +5108,44 @@ async function importCardsJSON(file) {
 /* =========================================================
    12. 表情包
    ========================================================= */
+/* 动图识别：GIF 或带 ANIM/ANMF 块的动态 WebP */
+async function isAnimatedImg(f) {
+  try {
+    const buf = await f.slice(0, 96).arrayBuffer();
+    const b = new Uint8Array(buf);
+    let head = '';
+    for (let i = 0; i < b.length; i++) head += String.fromCharCode(b[i]);
+    if (head.slice(0, 4) === 'GIF8') return true;
+    if (head.indexOf('ANIM') >= 0 || head.indexOf('ANMF') >= 0) return true;
+    return false;
+  } catch (e) { return false; }
+}
 async function importStickerFiles(files) {
   if (!files || !files.length) return;
   toast('正在导入 ' + files.length + ' 张…');
-  let ok = 0;
+  let ok = 0, anim = 0, big = 0;
   for (const f of Array.from(files)) {
     try {
-      const blob = await compressImage(f, 480, .86, true);
+      const isAnim = await isAnimatedImg(f);
+      let blob;
+      if (isAnim) {
+        /* 动图不能过 canvas（会被压成一帧），原样存 blob，动画才留得住 */
+        if (f.size > 8 * 1024 * 1024) { big++; continue; }
+        blob = f.slice(0, f.size, f.type || 'image/gif');
+      } else {
+        blob = await compressImage(f, 480, .86, true);
+      }
       const assetId = await saveAsset(blob);
-      const st = { id: uid(), assetId, ts: Date.now() + ok, owner: S.ui.stickerOwner === 'ta' ? 'ta' : 'me', chatId: S.chatId };
+      const st = { id: uid(), assetId, ts: Date.now() + ok, owner: S.ui.stickerOwner === 'ta' ? 'ta' : 'me', chatId: S.chatId, anim: !!isAnim };
       await dbPut('stickers', st);
       S.stickers.push(st);
+      if (isAnim) anim++;
       ok++;
     } catch (e) { console.warn(e); }
   }
   renderStickerPanel(); renderStickersPage();
-  toast(ok ? '已导入 ' + ok + ' 张表情' : '导入失败，请换张图片试试');
+  if (ok) toast('已导入 ' + ok + ' 张表情' + (anim ? '，其中动图 ' + anim + ' 张' : '') + (big ? '；' + big + ' 张动图超过 8MB 跳过' : ''));
+  else toast(big ? '动图太大了，请换 8MB 以内的' : '导入失败，请换张图片试试');
 }
 function stickersOf(owner, chatId) {
   const cid = chatId || S.ui.stickerChatId || S.chatId;
@@ -5191,7 +5213,7 @@ function renderStickerPanel() {
   const list = stickersOf(owner, S.chatId);
   const curChat = currentChat();
   p.innerHTML =
-    '<div class="pane-head"><span>表情包' + (curChat ? ' · ' + esc(curChat.name || 'TA') : '') + ' · ' + (owner === 'ta' ? 'TA 的 ' : '我的 ') + list.length + ' 张</span><span class="pane-sub">点发送 · 长按删除</span></div>' +
+    '<div class="pane-head"><span>表情包' + (curChat ? ' · ' + esc(curChat.name || 'TA') : '') + ' · ' + (owner === 'ta' ? 'TA 的 ' : '我的 ') + list.length + ' 张</span><span class="pane-sub">动图可导入 · 点发送 · 长按删除</span></div>' +
     '<div class="st-tabs">' + [['me', '我的表情'], ['ta', 'TA 的表情']].map(([id, nm]) =>
       '<button class="chip' + (owner === id ? ' on' : '') + '" data-so="' + id + '">' + nm + '</button>').join('') + '</div>' +
     '<div class="sticker-grid">' +
