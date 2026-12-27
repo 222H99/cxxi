@@ -2477,7 +2477,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
             <button class="mu-pill main" id="qqGo">搜索</button>
           </div>
           <div id="qqRes"></div>
-          <div class="nl-note">· 扫码由你自己的那台服务完成，登录态只存在服务上，站点不存任何账号。<br>· 想退出：上面用户卡右边点「退出」，服务端会立刻清掉 Cookie。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
+          <div class="nl-note">· 服务地址 = Render 部署完给你的 https://xxx.onrender.com（结尾不带 /）。<br>· 扫码由你自己的那台服务完成，登录态只存在服务上，站点不存任何账号。<br>· 想退出：上面用户卡右边点「退出」，服务端会立刻清掉 Cookie。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
         </div>
       </div>
     </section>
@@ -3460,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v109';
+const APP_VER = 'v110';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11049,7 +11049,7 @@ async function qqSongUrl(mid) {
   return out;
 }
 async function qqProfile() {
-  const d = await qqReq('/me', 12000);
+  const d = await qqReq('/me', 30000);
   return { nickname: d.nick || ('QQ ' + (d.uin || '')), headpic: d.avatar || '', uin: d.uin || '' };
 }
 async function qqMyLists() {
@@ -11087,10 +11087,15 @@ async function qqQrLogin() {
   if (!c.api) { toast('先填上面的服务地址'); return; }
   const box = $('#qqQrBox'), tip = $('#qqQrTip'), img = $('#qqQrImg');
   if (box) box.style.display = '';
-  if (tip) tip.textContent = '正在取二维码…';
+  if (tip) tip.innerHTML = '正在叫醒服务，最多等 40 秒…';
+  const slow = setTimeout(function () {
+    const t = $('#qqQrTip');
+    if (t && /叫醒/.test(t.textContent)) t.innerHTML = '免费服务在睡眠中，正在唤醒<br>第一次大概要 30 秒，别关页面';
+  }, 8000);
   let d = null;
-  try { d = await qqReq('/qr/new', 20000); }
-  catch (e) { if (tip) tip.innerHTML = '取二维码失败：' + esc(qqErrMsg(e)); return; }
+  try { d = await qqReq('/qr/new', 45000); }
+  catch (e) { clearTimeout(slow); if (tip) tip.innerHTML = '取二维码失败：' + esc(qqErrMsg(e)) + '<br>先在新标签打开「地址/status」看服务是否活着'; return; }
+  clearTimeout(slow);
   if (!d || !d.img) { if (tip) tip.textContent = (d && d.error) || '取二维码失败'; return; }
   qqQrKey = d.key || '';
   if (img) img.src = d.img;
@@ -11150,8 +11155,8 @@ function renderQqPage() {
   const qrBox = $('#qqQrBox');
   if (qrBox) qrBox.style.display = 'none';
   if (st) {
-    st.innerHTML = !c.api ? '第一次用要填一次服务地址（见交付的教程），之后扫码就行。'
-      : '点「扫码登录」，用手机 QQ 扫一下；不想扫码就展开下面的手动 Cookie。';
+    st.innerHTML = !c.api ? '填 Render 给你的 https://xxx.onrender.com，保存一次，以后只点扫码。'
+      : '点「扫码登录」，用手机 QQ 扫一下。免费服务刚睡醒时，第一次取码要等半分钟。';
   }
 }
 function openQqPage() {
