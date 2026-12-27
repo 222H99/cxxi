@@ -2451,7 +2451,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
           <div class="qq-stat" id="qqStat" style="padding:2px 4px 0"></div>
           <div class="qq-card" style="margin-top:10px">
             <div class="qq-t">服务地址</div>
-            <input id="qqApi" class="qq-in" placeholder="https://你的服务域名" autocomplete="off" spellcheck="false">
+            <input id="qqApi" class="qq-in" placeholder="站点默认地址（要换自己的就填这里）" autocomplete="off" spellcheck="false">
             <div class="mu-acts" style="margin-top:12px">
               <button class="mu-pill main" id="qqQrBtn">扫码登录</button>
               <button class="mu-pill ghost" id="qqQrRefresh">刷新二维码</button>
@@ -3460,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v112';
+const APP_VER = 'v113';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10889,6 +10889,9 @@ function initExtras() {
    X. 音乐（仿网易云 · 本地 mp3 + 网易云曲库）
    ========================================================= */
 const NE_API = 'https://api.neteasemusic.davidblackcn.online';
+/* 站点默认的 QQ 音乐扫码服务地址：填上之后，所有访客打开 QQ 音乐页就能直接点「扫码登录」，
+   不用自己填地址；谁扫码登录态就只回给谁。留空 = 每个人自己填。 */
+const QQ_DEFAULT_API = '';
 const NE_CK_LS = 'muNeCookie';
 const NE_USER_LS = 'muNeUser';
 
@@ -10993,7 +10996,7 @@ async function neSearch(q) {
 /* ---------- QQ 音乐（连自建服务） ---------- */
 function qqCfg() {
   const m = musicS();
-  return { api: String(m.qqApi || '').replace(/\/+$/, ''), cookie: String(m.qqCookie || ''), uin: String(m.qqUin || '') };
+  return { api: String(m.qqApi || QQ_DEFAULT_API || '').replace(/\/+$/, ''), cookie: String(m.qqCookie || ''), uin: String(m.qqUin || ''), isDefault: !m.qqApi && !!QQ_DEFAULT_API };
 }
 function qqHas() { return !!qqCfg().api; }
 async function qqReq(path, ms) {
@@ -11167,7 +11170,9 @@ function renderQqPage() {
   if (qrBox) qrBox.style.display = 'none';
   if (st) {
     st.innerHTML = !c.api ? '填 Render 给你的 https://xxx.onrender.com，保存一次，以后只点扫码。'
-      : (musicS().qqCookie ? '' : '点「扫码登录」，用手机 QQ 扫一下。每个访问者各登各的，登录态只存自己这台设备。');
+      : (musicS().qqCookie ? '' : (c.isDefault
+          ? '已连上站点默认服务，直接点「扫码登录」，用手机 QQ 扫一下就行。登录态只存你这台设备。'
+          : '点「扫码登录」，用手机 QQ 扫一下。每个访问者各登各的，登录态只存自己这台设备。'));
   }
 }
 function openQqPage() {
@@ -11197,7 +11202,9 @@ async function qqLoadPage() {
   if (me) me.innerHTML = '';
   const m0 = musicS();
   if (!m0.qqCookie) {
-    if (st) st.innerHTML = '还没登录 QQ 音乐，点上面「扫码登录」用手机 QQ 扫一下。<br>登录态只存在你这台设备上，不会上传到站点。';
+    if (st) st.innerHTML = c.isDefault
+      ? '点「扫码登录」，用手机 QQ 扫一下就能出你自己的码。<br>谁扫是谁的，登录态只存自己这台设备。'
+      : '还没登录 QQ 音乐，点上面「扫码登录」用手机 QQ 扫一下。<br>登录态只存在你这台设备上，不会上传到站点。';
     return;
   }
   if (st) st.textContent = '正在读取歌单…';
