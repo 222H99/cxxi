@@ -2477,7 +2477,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
             <button class="mu-pill main" id="qqGo">搜索</button>
           </div>
           <div id="qqRes"></div>
-          <div class="nl-note">· 服务地址 = Render 部署完给你的 https://xxx.onrender.com（结尾不带 /）。<br>· 扫码由你自己的那台服务完成，登录态只存在服务上，站点不存任何账号。<br>· 想退出：上面用户卡右边点「退出」，服务端会立刻清掉 Cookie。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
+          <div class="nl-note">· 服务地址 = Render 部署完给你的 https://xxx.onrender.com（结尾不带 /）。<br>· 站点公开给多人用也不串号：谁扫码，登录态只留在谁自己的浏览器里，服务端只做转发、不存账号。<br>· 想退出：上面用户卡右边点「退出」，本机登录态立刻清空。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
         </div>
       </div>
     </section>
@@ -3460,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v110';
+const APP_VER = 'v111';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10899,6 +10899,8 @@ function musicS() {
   if (typeof S.music.qqApi !== 'string') S.music.qqApi = '';
   if (typeof S.music.qqCookie !== 'string') S.music.qqCookie = '';
   if (typeof S.music.qqUin !== 'string') S.music.qqUin = '';
+  if (typeof S.music.qqNick !== 'string') S.music.qqNick = '';
+  if (typeof S.music.qqAvatar !== 'string') S.music.qqAvatar = '';
   return S.music;
 }
 let muSaveTimer = null;
@@ -11114,6 +11116,13 @@ async function qqQrPoll() {
   if (d.code === '65') { qqQrStop(); if (tip) tip.innerHTML = '二维码过期了<br><b>点「刷新二维码」</b>'; return; }
   if (d.code === '0') {
     qqQrStop();
+    const m = musicS();
+    if (d.cookie) m.qqCookie = d.cookie;
+    m.qqUin = String(d.uin || m.qqUin || '');
+    m.qqNick = String(d.nick || m.qqNick || '');
+    m.qqAvatar = m.qqUin ? ('https://q1.qlogo.cn/g?b=qq&nk=' + m.qqUin + '&s=100') : '';
+    musicSave();
+    if (!d.cookie) { if (tip) tip.innerHTML = '扫码成功但没换到登录态<br>点「刷新二维码」再试一次'; return; }
     if (tip) tip.innerHTML = '<b>登录成功</b>' + (d.nick ? ('　' + esc(d.nick)) : '');
     const box = $('#qqQrBox');
     if (box) setTimeout(function () { box.style.display = 'none'; }, 1000);
@@ -11124,9 +11133,11 @@ async function qqQrPoll() {
   }
 }
 async function qqLogout() {
-  try { await qqReq('/logout', 8000); } catch (e) { }
+  const m = musicS();
+  m.qqCookie = ''; m.qqNick = ''; m.qqAvatar = '';
+  musicSave();
   qqQrHide();
-  toast('已退出 QQ 音乐');
+  toast('已退出 QQ 音乐（本机登录态已清空）');
   renderQqPage();
   qqLoadPage();
 }
@@ -11156,7 +11167,7 @@ function renderQqPage() {
   if (qrBox) qrBox.style.display = 'none';
   if (st) {
     st.innerHTML = !c.api ? '填 Render 给你的 https://xxx.onrender.com，保存一次，以后只点扫码。'
-      : '点「扫码登录」，用手机 QQ 扫一下。免费服务刚睡醒时，第一次取码要等半分钟。';
+      : (musicS().qqCookie ? '' : '点「扫码登录」，用手机 QQ 扫一下。每个访问者各登各的，登录态只存自己这台设备。');
   }
 }
 function openQqPage() {
@@ -11184,32 +11195,34 @@ async function qqLoadPage() {
   }
   if (box) box.innerHTML = '';
   if (me) me.innerHTML = '';
-  if (st) st.textContent = '正在连接…';
-  let pf = null;
-  try { pf = await qqProfile(); }
-  catch (e) {
-    const msg = qqErrMsg(e);
-    if (/登录|401|unauth/i.test(msg)) {
-      if (st) st.innerHTML = '还没登录 QQ 音乐，点上面「扫码登录」用手机 QQ 扫一下。';
-    } else {
-      if (st) st.innerHTML = '连不上服务：' + esc(msg);
-    }
+  const m0 = musicS();
+  if (!m0.qqCookie) {
+    if (st) st.innerHTML = '还没登录 QQ 音乐，点上面「扫码登录」用手机 QQ 扫一下。<br>登录态只存在你这台设备上，不会上传到站点。';
     return;
   }
+  if (st) st.textContent = '正在读取歌单…';
   if (qrBox) qrBox.style.display = 'none';
-  const nick = pf.nickname || 'QQ 音乐用户';
-  const pic = pf.headpic || '';
+  const nick = m0.qqNick || ('QQ ' + (m0.qqUin || ''));
+  const pic = m0.qqAvatar || '';
   if (me) {
     me.innerHTML = '<div class="nl-me">' +
       (pic ? '<div class="mu-me-ava"><img src="' + esc(pic) + '" alt=""></div>' : '<div class="mu-me-ava">' + svg('music') + '</div>') +
-      '<div class="nl-me-t"><b>' + esc(nick) + '</b><span>已登录' + (pf.uin ? (' · ' + esc(pf.uin)) : '') + '</span></div>' +
+      '<div class="nl-me-t"><b>' + esc(nick) + '</b><span>已登录' + (m0.qqUin ? (' · ' + esc(m0.qqUin)) : '') + '</span></div>' +
       '<button class="qq-out" id="qqOut">退出</button></div>';
   }
   if ($('#qqOut')) $('#qqOut').onclick = qqLogout;
   if (st) st.innerHTML = '';
   let list = [];
   try { list = await qqMyLists(); }
-  catch (e) { if (st) st.innerHTML = '已登录，但读歌单失败：' + esc(qqErrMsg(e)); return; }
+  catch (e) {
+    const msg = qqErrMsg(e);
+    if (/还没登录|401|过期/.test(msg)) {
+      if (st) st.innerHTML = '登录态过期了（QQ 那边会定期换 Cookie），点上面「扫码登录」重扫一次。';
+    } else {
+      if (st) st.innerHTML = '读歌单失败：' + esc(msg);
+    }
+    return;
+  }
   if (!box) return;
   if (!list.length) { box.innerHTML = '<div class="mu-empty" style="margin-top:12px">这个账号没有建过歌单，或接口没返回数据</div>'; return; }
   const m = musicS();
