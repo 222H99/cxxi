@@ -1,5 +1,5 @@
 /* cxxi PWA v54：页面走「网络优先 + 3 秒兜底缓存」，保证打开就是最新版 */
-const VER = 'v133';
+const VER = 'v134';
 const SHELL = ['./manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
@@ -46,7 +46,7 @@ self.addEventListener('fetch', e => {
         if (r && r.ok) cache.put('./index.html', r.clone());
         return r;
       }).catch(() => null);
-      const timeout = new Promise(r => setTimeout(() => r(null), 2200));
+      const timeout = new Promise(r => setTimeout(() => r(null), 5500));
       const quick = await Promise.race([net, timeout]);
       if (quick) return quick;
       const cached = await cache.match('./index.html');
