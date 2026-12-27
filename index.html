@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>try{var _sk=localStorage.getItem('wx_skin_v1');if(_sk){var _m=document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');if(_m)_m.setAttribute('content',_sk==='night'?'black':'default');}}catch(e){}</script>
 <meta name="format-detection" content="telephone=no">
 <title>cxxi</title>
 <style>
@@ -3460,7 +3461,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v116';
+const APP_VER = 'v117';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3774,6 +3775,11 @@ function applySkin() {
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', k.navBg || '#FFFFFF');
+  /* 状态栏/电量栏跟随站点配色：iOS 只有白(default)/黑(black)两档，夜间用黑、白天用白，
+     这样状态栏永远和顶栏同色系（装到主屏后重开一次生效） */
+  const sbm = document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');
+  if (sbm) sbm.setAttribute('content', presetSafe === 'night' ? 'black' : 'default');
+  try { localStorage.setItem('wx_skin_v1', presetSafe === 'night' ? 'night' : 'day'); } catch (e) { }
   const tb = k.tabBg || {};
   /* 四个一级页面共用一个背景：优先用「页面背景」里的图，没设就用聊天背景图 */
   const uni = tb.chat || {};
