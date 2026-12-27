@@ -1728,8 +1728,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .mu-me-tx{min-width:0;flex:1}
 .mu-me-tx h2{margin:0;font-size:21px;font-weight:700;letter-spacing:.3px;color:var(--text)}
 .mu-me-tx p{margin:5px 0 0;font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mu-acts{display:flex;gap:9px;margin-top:14px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
-  -webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.mu-acts{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap;row-gap:9px;overflow:visible}
 .mu-acts::-webkit-scrollbar{display:none}
 .mu-pill{height:33px;padding:0 15px;border-radius:17px;border:0;font-size:13px;font-weight:600;display:inline-flex;align-items:center;
   gap:5px;font-family:inherit;white-space:nowrap}
@@ -1950,6 +1949,19 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
 [data-skin="night"] .cr-d{color:#A7AEB9}
 [data-skin="night"] .cr-t,[data-skin="night"] .cr-id{color:#8A93A0}
 [data-skin="night"] .cr-foot{color:#7F8794}
+.qq-card{margin:12px 0 0;padding:14px 14px 15px;border-radius:18px;background:rgba(255,255,255,.62);
+ border:.5px solid rgba(255,255,255,.8);box-shadow:0 8px 24px rgba(20,24,30,.06)}
+[data-skin="night"] .qq-card{background:rgba(48,48,54,.55);border-color:rgba(255,255,255,.1);box-shadow:none}
+.qq-t{font-size:11.5px;color:#8b9098;letter-spacing:.04em;font-weight:600;margin-bottom:6px}
+[data-skin="night"] .qq-t{color:#9aa1ab}
+.qq-in{width:100%;border:0;border-radius:12px;background:rgba(0,0,0,.05);padding:11px 12px;font-size:13.5px;color:#111;outline:none;font-family:inherit}
+.qq-ta{width:100%;min-height:66px;border:0;border-radius:12px;background:rgba(0,0,0,.05);padding:11px 12px;font-size:12.5px;line-height:1.5;color:#111;outline:none;resize:none;font-family:inherit}
+[data-skin="night"] .qq-in,[data-skin="night"] .qq-ta{background:rgba(255,255,255,.08);color:#EDEFF3}
+.qq-srow{display:flex;gap:8px;margin-top:9px}
+.qq-srow .qq-in{flex:1}
+.qq-stat{font-size:12px;color:#8b9098;line-height:1.6;padding:10px 4px 2px}
+.qq-stat b{color:#141414;font-weight:600}
+[data-skin="night"] .qq-stat b{color:#EDEFF3}
 .cr-notice{margin:14px 14px 0;padding:16px 16px 6px;border-radius:22px;
  background:rgba(255,255,255,.55);border:.5px solid rgba(255,255,255,.78);
  box-shadow:0 10px 28px rgba(20,24,30,.06),inset 0 1px 0 rgba(255,255,255,.9);
@@ -2413,6 +2425,41 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
             <div class="mu-acts"><button class="mu-pill main" id="nlCookieOk">用 Cookie 登录</button></div>
           </div>
           <div class="nl-note">· 扫码后在手机网易云确认，登录状态只存在这台设备。<br>· 登录后能听会员歌，没登录也能搜歌、听免费歌。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 页面：QQ 音乐（自建服务） ===== -->
+    <section class="page" id="pageQq">
+      <header class="nav">
+        <button class="icon-btn" data-back></button>
+        <div class="nav-mid"><div class="nav-name">QQ 音乐</div><div class="nav-status" id="qqSub">账号与歌单</div></div>
+        <div style="width:38px"></div>
+      </header>
+      <div class="page-body">
+        <div class="nl-wrap">
+          <div id="qqMe"></div>
+          <div class="qq-stat" id="qqStat" style="padding:2px 4px 0"></div>
+          <div class="qq-card" style="margin-top:10px">
+            <div class="qq-t">服务地址</div>
+            <input id="qqApi" class="qq-in" placeholder="https://你的服务域名" autocomplete="off" spellcheck="false">
+            <div class="qq-t" style="margin-top:12px">Cookie</div>
+            <textarea id="qqCookie" class="qq-ta" placeholder="粘贴 y.qq.com 登录后的整段 Cookie"></textarea>
+            <div class="qq-t" style="margin-top:12px">QQ 号</div>
+            <input id="qqUin" class="qq-in" placeholder="用来读你自己的歌单，例如 123456789" inputmode="numeric" autocomplete="off">
+            <div class="mu-acts" style="margin-top:14px">
+              <button class="mu-pill main" id="qqSave">保存并验证</button>
+              <button class="mu-pill ghost" id="qqLoad">读取我的歌单</button>
+            </div>
+          </div>
+          <div id="qqPlBox"></div>
+          <div class="mu-sec" style="margin-top:16px"><b>不部署也能听</b><span>公开接口 · 试听音质</span></div>
+          <div class="qq-srow">
+            <input id="qqKw" class="qq-in" placeholder="搜个歌名或歌手，例如 周杰伦" autocomplete="off">
+            <button class="mu-pill main" id="qqGo">搜索</button>
+          </div>
+          <div id="qqRes"></div>
+          <div class="nl-note">· 这个页面只能连你自己部署的 QQ 音乐 API（见交付的部署包），站点不代存任何账号。<br>· Cookie 只保存在这台设备的浏览器里，随时可以在上面清空。<br>· 没配也能用：搜歌走公开接口，只有「自己的歌单」必须登录。</div>
         </div>
       </div>
     </section>
@@ -3395,7 +3442,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v107';
+const APP_VER = 'v108';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4008,7 +4055,8 @@ async function loadAll() {
   const svsTa = await kvGet('surveys_ta');
   S.taSurveys = Array.isArray(svsTa) ? svsTa : [];
   const mu = await kvGet('music');
-  if (mu && typeof mu === 'object') S.music = { tracks: Array.isArray(mu.tracks) ? mu.tracks : [], cur: typeof mu.cur === 'number' ? mu.cur : -1, loop: mu.loop || 'all', vol: mu.vol == null ? 1 : mu.vol, miniPos: (mu.miniPos && typeof mu.miniPos.x === 'number') ? mu.miniPos : null, miniTiny: !!mu.miniTiny };
+  if (mu && typeof mu === 'object') S.music = { tracks: Array.isArray(mu.tracks) ? mu.tracks : [], cur: typeof mu.cur === 'number' ? mu.cur : -1, loop: mu.loop || 'all', vol: mu.vol == null ? 1 : mu.vol, miniPos: (mu.miniPos && typeof mu.miniPos.x === 'number') ? mu.miniPos : null, miniTiny: !!mu.miniTiny,
+    qqApi: typeof mu.qqApi === 'string' ? mu.qqApi : '', qqCookie: typeof mu.qqCookie === 'string' ? mu.qqCookie : '', qqUin: typeof mu.qqUin === 'string' ? mu.qqUin : '' };
   const feed = await kvGet('feed');
   if (feed && typeof feed === 'object') S.feed = { posts: feed.posts || [], letters: feed.letters || [], favs: feed.favs || [], follows: feed.follows || [], hls: feed.hls || [], fans: feed.fans || 0, pending: Array.isArray(feed.pending) ? feed.pending : [], stat: feed.stat || { posts: null, fans: null, follows: null }, notifs: Array.isArray(feed.notifs) ? feed.notifs : [] };
   const id = (S.chatId && S.chats.some(c => c.id === S.chatId)) ? S.chatId : (S.chats[0] || {}).id;
@@ -10830,6 +10878,9 @@ function musicS() {
   if (!S.music || typeof S.music !== 'object') S.music = { tracks: [], cur: -1, loop: 'all', vol: 1 };
   if (!Array.isArray(S.music.tracks)) S.music.tracks = [];
   if (typeof S.music.cur !== 'number') S.music.cur = -1;
+  if (typeof S.music.qqApi !== 'string') S.music.qqApi = '';
+  if (typeof S.music.qqCookie !== 'string') S.music.qqCookie = '';
+  if (typeof S.music.qqUin !== 'string') S.music.qqUin = '';
   return S.music;
 }
 let muSaveTimer = null;
@@ -10918,6 +10969,212 @@ async function neSearch(q) {
   }
   neSearchCache[ck] = { rows: rows, ts: Date.now() };
   return rows;
+}
+/* ---------- QQ 音乐（连自建服务） ---------- */
+function qqCfg() {
+  const m = musicS();
+  return { api: String(m.qqApi || '').replace(/\/+$/, ''), cookie: String(m.qqCookie || ''), uin: String(m.qqUin || '') };
+}
+function qqHas() { const c = qqCfg(); return !!(c.api && c.cookie && c.uin); }
+function qqErrMsg(e) { return (e && e.message) ? e.message : '连接失败'; }
+async function qqGet(path, params, ms) {
+  const c = qqCfg();
+  if (!c.api) throw new Error('还没填服务地址');
+  const q = Object.assign({}, params || {});
+  if (c.cookie) q.cookieStr = c.cookie;
+  const qs = Object.keys(q).filter(function (k) { return q[k] !== undefined && q[k] !== null && q[k] !== ''; })
+    .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&');
+  let ctl = null, to = 0;
+  try { ctl = new AbortController(); to = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, ms || 15000); } catch (e) { }
+  try {
+    const r = await fetch(c.api + path + (qs ? '?' + qs : ''), { signal: ctl ? ctl.signal : undefined, mode: 'cors', credentials: 'omit' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { if (to) clearTimeout(to); }
+}
+function qqRowSong(it) {
+  const ar = ((it && (it.singer || it.singer_list)) || []).map(function (x) { return x && x.name; }).filter(Boolean).join(' / ');
+  const al = (it && it.album) || {};
+  const alMid = al.mid || (it && it.albummid) || '';
+  return {
+    mid: (it && (it.mid || it.songmid)) || '',
+    title: (it && (it.name || it.title || it.song)) || '未知歌曲',
+    artist: ar || '未知歌手',
+    album: al.name || (it && it.albumname) || '',
+    cover: alMid ? ('https://y.qq.com/music/photo_new/T002R300x300M000' + alMid + '.jpg') : ((it && it.cover) || ''),
+    dur: Number(it && it.interval) || 0
+  };
+}
+const qqUrlCache = {};
+async function qqSongUrl(mid) {
+  const k = String(mid || '');
+  const c = qqUrlCache[k];
+  if (c && Date.now() - c.ts < 8 * 60 * 1000) return c;
+  const r = await qqGet('/song/urls', { id: k }, 15000);
+  const d = (r && r.data) || {};
+  let url = d[k] || '';
+  if (!url) { const ks = Object.keys(d); if (ks.length) url = d[ks[0]]; }
+  const out = { url: url || '', ts: Date.now() };
+  qqUrlCache[k] = out;
+  return out;
+}
+async function qqProfile() {
+  const c = qqCfg();
+  const r = await qqGet('/user/detail', { id: c.uin }, 15000);
+  if (r && Number(r.result) === 301) throw new Error('Cookie 已失效，请重新复制');
+  return (r && r.data) || null;
+}
+async function qqMyLists() {
+  const c = qqCfg();
+  const r = await qqGet('/user/songlist', { id: c.uin }, 15000);
+  const d = (r && r.data) || {};
+  const list = d.list || d.disslist || [];
+  return list.filter(function (x) { return x && (x.dissid || x.tid); }).map(function (x) {
+    return {
+      id: String(x.dissid || x.tid), name: x.dissname || x.name || '歌单',
+      cover: x.logo || x.diss_cover || '', count: x.song_count || x.songnum || 0
+    };
+  });
+}
+async function qqPlaylistSongs(disstid) {
+  const r = await qqGet('/songlist', { id: String(disstid) }, 20000);
+  const d = (r && r.data) || {};
+  return (d.songlist || []).map(qqRowSong).filter(function (t) { return t.mid; });
+}
+async function qqImportPlaylist(id, name) {
+  toast('正在读取「' + (name || 'QQ 歌单') + '」…');
+  let rows = [];
+  try { rows = await qqPlaylistSongs(id); } catch (e) { return toast('读取失败：' + qqErrMsg(e)); }
+  if (!rows.length) return toast('这个歌单里没读到歌曲（可能要会员或 Cookie 过期）');
+  const m = musicS();
+  const has = new Set(m.tracks.map(function (t) { return t.mid ? 'qq:' + t.mid : (t.neid ? 'ne:' + t.neid : 'url:' + t.url); }));
+  let add = 0;
+  rows.forEach(function (t) {
+    const k = 'qq:' + t.mid;
+    if (has.has(k)) return;
+    has.add(k);
+    m.tracks.push({ id: uid(), mid: t.mid, pl: String(id), title: t.title, artist: t.artist, album: t.album, cover: t.cover, dur: t.dur, url: '', src: 'qq', ts: Date.now() });
+    add++;
+  });
+  musicSave(); renderMusic(); renderMuMini();
+  toast(add ? ('已导入 ' + add + ' 首') : '这个歌单已经在里面了', 2200);
+}
+function qqReload() { return qqLoadPage(); }
+function renderQqPage() {
+  const c = qqCfg();
+  const apiEl = $('#qqApi'), ckEl = $('#qqCookie'), uinEl = $('#qqUin');
+  if (apiEl) apiEl.value = c.api;
+  if (ckEl) ckEl.value = c.cookie;
+  if (uinEl) uinEl.value = c.uin;
+  const me = $('#qqMe'), st = $('#qqStat'), box = $('#qqPlBox');
+  if (me) me.innerHTML = '';
+  if (box) box.innerHTML = '';
+  if (st) {
+    st.innerHTML = !c.api ? '想听歌往下搜就行。想把「自己的歌单」整单导进来、要更好音质，才需要按交付里的教程部署一个小 API，把地址填在这。'
+      : ((c.cookie && c.uin) ? '配置已填，点「保存并验证」连一下。' : '还差 Cookie 或 QQ 号。');
+  }
+}
+function bindQqPage() {
+  if ($('#qqSave')) $('#qqSave').onclick = qqSaveCfg;
+  if ($('#qqLoad')) $('#qqLoad').onclick = qqReload;
+  if ($('#qqGo')) $('#qqGo').onclick = qqShowRes;
+  if ($('#qqKw')) $('#qqKw').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); qqShowRes(); } };
+  if ($('#qqCookie')) $('#qqCookie').onblur = function () { };
+}
+function openQqPage() {
+  renderQqPage();
+  bindQqPage();
+  openPage('pageQq');
+  if (qqHas()) qqLoadPage();
+}
+async function qqSaveCfg() {
+  const m = musicS();
+  m.qqApi = String(($('#qqApi') && $('#qqApi').value) || '').trim().replace(/\/+$/, '');
+  m.qqCookie = String(($('#qqCookie') && $('#qqCookie').value) || '').trim();
+  m.qqUin = String(($('#qqUin') && $('#qqUin').value) || '').replace(/\D/g, '');
+  try { await kvSet('music', m); } catch (e) { }
+  toast('已保存');
+  renderMusic();
+  if (qqHas()) qqLoadPage();
+}
+async function qqLoadPage() {
+  const st = $('#qqStat'), box = $('#qqPlBox'), me = $('#qqMe');
+  if (!qqHas()) { if (st) st.textContent = '先填服务地址、Cookie、QQ 号，再点「保存并验证」。'; return; }
+  if (st) st.textContent = '正在连接…';
+  let pf = null;
+  try { pf = await qqProfile(); }
+  catch (e) { if (st) st.innerHTML = '连接失败：' + esc(qqErrMsg(e)); if (box) box.innerHTML = ''; return; }
+  const nick = (pf && (pf.nickname || pf.name)) || 'QQ 音乐用户';
+  const pic = (pf && (pf.headpic || pf.avatar)) || '';
+  if (me) {
+    me.innerHTML = '<div class="nl-me">' +
+      (pic ? '<div class="mu-me-ava"><img src="' + esc(pic) + '" alt=""></div>' : '<div class="mu-me-ava">' + svg('music') + '</div>') +
+      '<div class="nl-me-t"><b>' + esc(nick) + '</b><span>已连接 · ' + esc(qqCfg().uin) + '</span></div></div>';
+  }
+  if (st) st.innerHTML = '连接正常：<b>' + esc(nick) + '</b>';
+  let list = [];
+  try { list = await qqMyLists(); }
+  catch (e) { if (st) st.innerHTML = '连上了，但读歌单失败：' + esc(qqErrMsg(e)); return; }
+  if (!box) return;
+  if (!list.length) { box.innerHTML = '<div class="mu-empty" style="margin-top:12px">没读到歌单，确认 Cookie 没失效</div>'; return; }
+  const m = musicS();
+  const iv = new Set(m.tracks.filter(function (t) { return t.pl; }).map(function (t) { return String(t.pl); }));
+  box.innerHTML = '<div class="mu-sec" style="margin-top:14px"><b>我的 QQ 音乐歌单</b><span>点一下整单导入</span></div><div class="mu-list">' +
+    list.map(function (p, i) {
+      return '<div class="mu-row" data-qqpl="' + i + '">' + muCovHTML({ title: p.name, cover: p.cover }) +
+        '<div class="mu-meta"><div class="mu-name">' + esc(p.name) + '</div><div class="mu-art">' + p.count + ' 首</div></div>' +
+        '<div class="mu-right">' + (iv.has(p.id) ? '<span style="font-size:11px;color:var(--sub)">已导入</span>' : svg('plus', 'xs')) + '</div></div>';
+    }).join('') + '</div>';
+  $$('#qqPlBox [data-qqpl]').forEach(function (row) {
+    row.onclick = function () { const p = list[+row.dataset.qqpl]; if (p) qqImportPlaylist(p.id, p.name); };
+  });
+}
+const QQM_OPEN = 'https://api.vkeys.cn/v2/music/tencent';
+async function qqSearchOpen(word, n) {
+  const r = await fetch(QQM_OPEN + '?word=' + encodeURIComponent(word) + '&num=' + (n || 12) + '&page=1', { mode: 'cors' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return ((j && j.data) || []).map(function (x) {
+    return {
+      qid: String(x.id || ''), mid: x.mid || '',
+      title: x.song || x.title || '未知歌曲',
+      artist: ((x.singer_list || []).map(function (s) { return s && s.name; }).filter(Boolean).join(' / ')) || x.singer || '未知歌手',
+      album: x.album || '', cover: x.cover || '', pay: x.pay || ''
+    };
+  }).filter(function (t) { return t.qid || t.mid; });
+}
+async function qqOpenUrl(qid) {
+  const r = await fetch(QQM_OPEN + '?id=' + encodeURIComponent(qid), { mode: 'cors' });
+  const j = await r.json();
+  const d = (j && j.data) || {};
+  return d.url || '';
+}
+async function qqShowRes() {
+  const box = $('#qqRes');
+  const kw = String(($('#qqKw') && $('#qqKw').value) || '').trim();
+  if (!kw) { toast('先输入歌名或歌手'); return; }
+  if (!box) return;
+  box.innerHTML = '<div class="mu-empty" style="margin-top:8px">搜索中…</div>';
+  let rows = [];
+  try { rows = await qqSearchOpen(kw, 12); }
+  catch (e) { box.innerHTML = '<div class="mu-empty" style="margin-top:8px">搜不到：' + esc(qqErrMsg(e)) + '</div>'; return; }
+  if (!rows.length) { box.innerHTML = '<div class="mu-empty" style="margin-top:8px">没有结果</div>'; return; }
+  box.innerHTML = '<div class="mu-list" style="margin-top:8px">' + rows.map(function (t, i) {
+    return '<div class="mu-row" data-qqres="' + i + '">' + muCovHTML(t) +
+      '<div class="mu-meta"><div class="mu-name">' + esc(t.title) + '</div><div class="mu-art">' + esc(t.artist) + (t.pay ? ' · ' + esc(t.pay) : '') + '</div></div>' +
+      '<div class="mu-right">' + svg('play', 'xs') + '</div></div>';
+  }).join('') + '</div>';
+  $$('#qqRes [data-qqres]').forEach(function (el) {
+    el.onclick = async function () {
+      const t = rows[+el.dataset.qqres];
+      if (!t) return;
+      toast('正在取地址…', 1200);
+      let u = '';
+      try { u = await qqOpenUrl(t.qid); } catch (e) { u = ''; }
+      if (!u) { toast('这首试听也拿不到（可能要会员）', 2200); return; }
+      muPlayTemp({ id: uid(), title: t.title, artist: t.artist, album: t.album, cover: t.cover, url: u, src: 'qq' });
+    };
+  });
 }
 const neUrlCache = {};
 async function neSongUrl(neid) {
@@ -11009,10 +11266,14 @@ async function muLoad(i, autoplay) {
         try { if (await neFillMeta([t])) { musicSave(); muPaint(); renderMusic(); } } catch (e2) { }
       }
     } catch (e) { src = ''; }
+  } else if (t.mid) {
+    src = '';
+    muPaint();
+    try { const got = await qqSongUrl(t.mid); if (token !== muLoadToken) return; src = got.url || ''; } catch (e) { src = ''; }
   }
   if (token !== muLoadToken) return;
   if (!src) {
-    toast(t.neid ? '这首现在拿不到播放地址（可能要会员或已下架）' : '这首播不了：链接失效或不允许外链播放', 2400);
+    toast((t.neid || t.mid) ? '这首现在拿不到播放地址（可能要会员或已下架）' : '这首播不了：链接失效或不允许外链播放', 2400);
     muPaint(); renderMusic(); return;
   }
   a.src = src;
@@ -11031,13 +11292,13 @@ async function muPlayTemp(t) {
   let src = '';
   let trial = false;
   try {
-    const got = await neSongUrl(t.neid);
+    const got = t.neid ? await neSongUrl(t.neid) : (t.mid ? await qqSongUrl(t.mid) : { url: t.url || '' });
     if (token !== muLoadToken) return;
     src = got.url || ''; trial = !!got.trial;
   } catch (e) { src = ''; }
   if (token !== muLoadToken) return;
   if (!src) return toast('这首现在拿不到播放地址（可能要会员或已下架）', 2400);
-  m.temp = Object.assign({}, t, { trial: trial, id: t.id || uid(), src: 'ne' });
+  m.temp = Object.assign({}, t, { trial: trial, id: t.id || uid(), src: t.mid ? 'qq' : 'ne' });
   m.cur = -1;
   musicSave();
   a.src = src;
@@ -11053,7 +11314,9 @@ function muPrefetchNext() {
   if (!m.tracks.length) return;
   for (let k = 1; k <= 2; k++) {
     const t = m.tracks[(m.cur + k) % m.tracks.length];
-    if (!t || !t.neid) continue;
+    if (!t) continue;
+    if (t.mid) { const q = qqUrlCache[String(t.mid)]; if (!(q && Date.now() - q.ts < 8 * 60 * 1000)) qqSongUrl(t.mid).catch(function () { }); continue; }
+    if (!t.neid) continue;
     const c = neUrlCache[String(t.neid)];
     if (c && Date.now() - c.ts < 9 * 60 * 1000) continue;
     neSongUrl(t.neid).catch(function () { });
@@ -11260,6 +11523,7 @@ function renderMusic() {
     '<button class="mu-pill main" id="muPlayAll">' + svg('play', 'sm') + '播放全部</button>' +
     '<button class="mu-pill ghost" id="muSearchBtn">' + svg('search', 'sm') + '搜索</button>' +
     '<button class="mu-pill ghost" id="muNeBtn">' + (ck ? '网易云' : '登录网易云') + '</button>' +
+    '<button class="mu-pill ghost" id="muQqBtn">' + (qqHas() ? 'QQ 音乐' : 'QQ 音乐登录') + '</button>' +
     '</div></div></div>';
   let listHtml = '';
   if (!n) {
@@ -11283,6 +11547,10 @@ function renderMusic() {
   if ($('#muPlayAll')) $('#muPlayAll').onclick = function () { if (!musicS().tracks.length) return openMusicSearch(); muLoad(0, true); };
   if ($('#muSearchBtn')) $('#muSearchBtn').onclick = openMusicSearch;
   if ($('#muNeBtn')) $('#muNeBtn').onclick = openMusicLogin;
+  if ($('#muQqBtn')) $('#muQqBtn').onclick = openQqPage;
+  if ($('#qqSave')) $('#qqSave').onclick = qqSaveCfg;
+  if ($('#qqLoad')) $('#qqLoad').onclick = qqReload;
+  if ($('#qqGo')) $('#qqGo').onclick = qqShowRes;
   if ($('#muImport')) $('#muImport').onclick = openMusicImport;
   $$('#musicBody [data-mt]').forEach(function (b) {
     b.onclick = function () {
@@ -11477,6 +11745,14 @@ function muParseInput(text) {
     const plm = url.match(/music\.163\.com\/[^\s]*?(?:playlist|toplist)[^\s]*?[?&#]id=(\d+)/) ||
       url.match(/music\.163\.com\/playlist\/(\d+)/) || s.match(/(?:playlist|toplist)[^\s]*?[?&#]id=(\d+)/);
     if (plm) { out.push({ pl: plm[1], label: (head || '').replace(/歌单|分享/g, '').trim() || ('歌单 ' + plm[1]) }); return; }
+    /* QQ 音乐：歌单 disstid / 歌曲 songmid */
+    const qplm = url.match(/y\.qq\.com\/[^\s]*?\/playlist\/(\d+)/) || url.match(/y\.qq\.com[^\s]*?[?&#](?:disstid|id)=(\d{5,})/);
+    if (qplm) { out.push({ pl: qplm[1], plSrc: 'qq', label: (head || '').replace(/歌单|分享/g, '').trim() || ('QQ歌单 ' + qplm[1]) }); return; }
+    const qsm = url.match(/songDetail\/([0-9A-Za-z]{10,})/) || url.match(/[?&#]songmid=([0-9A-Za-z]{10,})/) || url.match(/y\.qq\.com\/n\/ryqq\/song\/([0-9A-Za-z]{10,})/);
+    if (qsm) {
+      out.push({ id: uid(), mid: qsm[1], title: title || ('QQ 音乐歌曲 ' + qsm[1]), artist: artist || '未知歌手', album: '', cover: '', url: '', src: 'qq', ts: Date.now() });
+      return;
+    }
     /* 网易云 App 分享出来的短链（163cn.tv / 163cn.com）前端读不到跳转目标，单独标出来给提示 */
     if (/^(?:https?:\/\/)?(?:163cn\.tv|163cn\.com|url\.163\.com)\//i.test(url)) { out.push({ short: url }); return; }
     if (/music\.163\.com\/[^\s]*(album|artist|dj)/.test(s)) { skipped++; return; }
@@ -11620,6 +11896,13 @@ async function muImportFromText(text) {
   let plAdd = 0;
   const pls = list.filter(function (t) { return t.pl; });
   for (let i = 0; i < pls.length; i++) {
+    if (pls[i].plSrc === 'qq') {
+      if (!qqHas()) { toast('QQ 音乐歌单要先在音乐页填好服务地址、Cookie 和 QQ 号'); continue; }
+      const before = musicS().tracks.length;
+      try { await qqImportPlaylist(pls[i].pl, pls[i].label); } catch (e) { toast('「' + pls[i].label + '」读取失败'); }
+      plAdd += Math.max(0, musicS().tracks.length - before);
+      continue;
+    }
     toast('正在读取「' + pls[i].label + '」…');
     try {
       const rows = await nePlaylistTracks(pls[i].pl);
