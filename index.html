@@ -3395,7 +3395,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v106';
+const APP_VER = 'v107';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11477,6 +11477,8 @@ function muParseInput(text) {
     const plm = url.match(/music\.163\.com\/[^\s]*?(?:playlist|toplist)[^\s]*?[?&#]id=(\d+)/) ||
       url.match(/music\.163\.com\/playlist\/(\d+)/) || s.match(/(?:playlist|toplist)[^\s]*?[?&#]id=(\d+)/);
     if (plm) { out.push({ pl: plm[1], label: (head || '').replace(/歌单|分享/g, '').trim() || ('歌单 ' + plm[1]) }); return; }
+    /* 网易云 App 分享出来的短链（163cn.tv / 163cn.com）前端读不到跳转目标，单独标出来给提示 */
+    if (/^(?:https?:\/\/)?(?:163cn\.tv|163cn\.com|url\.163\.com)\//i.test(url)) { out.push({ short: url }); return; }
     if (/music\.163\.com\/[^\s]*(album|artist|dj)/.test(s)) { skipped++; return; }
     const mm = url.match(/music\.163\.com\/(?:#\/)?song\/(\d+)/) || url.match(/music\.163\.com\/[^\s]*[?&#]id=(\d+)/);
     let title = '', artist = '';
@@ -11496,6 +11498,10 @@ function muParseInput(text) {
     }
     out.push({ id: uid(), title: title, artist: artist || '未知歌手', album: '', cover: '', url: url, src: 'local', ts: Date.now() });
   });
+  /* 只贴了一串数字：按歌单 ID 试读 */
+  if (!out.length && /^\d{5,12}$/.test(String(text || '').trim())) {
+    out.push({ pl: String(text).trim(), label: '歌单 ' + String(text).trim() });
+  }
   out.skipped = skipped;
   return out;
 }
@@ -11504,18 +11510,40 @@ async function nePlaylistTracks(id) {
   const k = String(id);
   if (nePlCache[k]) return nePlCache[k];
   let songs = [];
-  try {
-    const r = await neGet('/playlist/track/all', { id: k, limit: 500 }, 25000);
-    songs = (r && (r.songs || (r.data && r.data.songs))) || [];
-  } catch (e) { songs = []; }
-  if (!songs.length) {
-    const r2 = await neGet('/playlist/detail', { id: k }, 20000);
-    const p2 = r2 && r2.playlist;
-    songs = (p2 && p2.tracks) || [];
-  }
-  const rows = songs.map(neSongRow).filter(function (t) { return t && t.neid; });
+  const grab = async function () {
+    try {
+      const r = await neGet('/playlist/track/all', { id: k, limit: 500 }, 22000);
+      const s1 = (r && (r.songs || (r.data && r.data.songs))) || [];
+      if (s1.length) return s1;
+    } catch (e) { }
+    try {
+      const r2 = await neGet('/playlist/detail', { id: k }, 20000);
+      const p2 = r2 && r2.playlist;
+      return (p2 && p2.tracks) || [];
+    } catch (e) { return []; }
+  };
+  songs = await grab();
+  if (!songs.length) songs = await grab();   /* 网络抖一下就重试一次 */
+  let rows = songs.map(neSongRow).filter(function (t) { return t && t.neid; });
+  if (!rows.length) rows = await nePlaylistFallback(k);   /* 主接口挂了就换备用源，至少能听 */
   nePlCache[k] = rows;
   return rows;
+}
+/* 备用源：Meting 公共接口，返回可直接播的地址（拿不到网易云 id，只做兜底） */
+async function nePlaylistFallback(id) {
+  try {
+    const r = await fetch('https://api.injahow.cn/meting/?type=playlist&id=' + encodeURIComponent(id), { mode: 'cors', credentials: 'omit' });
+    if (!r.ok) return [];
+    const arr = await r.json();
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (x) { return x && (x.url || x.name); }).map(function (x) {
+      return {
+        neid: '', title: x.name || '未知歌曲', artist: x.artist || '未知歌手',
+        album: '', cover: x.pic || '', dur: 0, trial: false,
+        url: x.url || '', src: 'local'
+      };
+    });
+  } catch (e) { return []; }
 }
 let neMyPlCache = null;
 async function neMyPlaylists(force) {
@@ -11549,7 +11577,14 @@ async function neImportPlaylist(id, name) {
 }
 async function neFillMyLists() {
   const box = $('#muPlBox'); if (!box) return;
-  if (!neCookie()) { box.innerHTML = ''; return; }
+  if (!neCookie()) {
+    box.innerHTML = '<div class="mu-sec"><b>我的网易云歌单</b></div>' +
+      '<div class="mu-empty" style="padding:14px 4px">登录网易云后，这里会列出你的全部歌单，点一下整单导入。<br><br>' +
+      '<button class="btn gh" id="muPlLogin" style="width:auto;padding:8px 14px">去登录</button></div>';
+    const lg = document.getElementById('muPlLogin');
+    if (lg) lg.onclick = function () { openMusicLogin(); };
+    return;
+  }
   let list = [];
   try { list = await neMyPlaylists(); } catch (e) { list = []; }
   const box2 = $('#muPlBox'); if (!box2 || !list.length) { if (box2) box2.innerHTML = ''; return; }
@@ -11569,10 +11604,13 @@ async function neFillMyLists() {
 async function muImportFromText(text) {
   const m = musicS();
   const list = muParseInput(text);
-  if (!list.length) return toast('没读到链接，一行一个 mp3 地址，也可以贴网易云歌单链接');
+  if (!list.length) return toast('没读到链接：一行一个 mp3 地址，或贴 music.163.com 的歌单 / 歌曲链接');
+  if (list.length && list.every(function (t) { return t.short; })) {
+    return toast('这是网易云短链，读不到里面的歌单。请在网易云里点歌单右上角「…」→「复制链接」，贴带 music.163.com/playlist?id= 的那条', 5200);
+  }
   const has = new Set(m.tracks.map(function (t) { return t.neid ? 'ne:' + t.neid : 'url:' + t.url; }));
   let add = 0, skip = 0;
-  list.filter(function (t) { return !t.pl; }).forEach(function (t) {
+  list.filter(function (t) { return !t.pl && !t.short; }).forEach(function (t) {
     const key = t.neid ? 'ne:' + t.neid : 'url:' + t.url;
     if (has.has(key)) { skip++; return; }
     has.add(key); m.tracks.push(t); add++;
@@ -11586,10 +11624,11 @@ async function muImportFromText(text) {
     try {
       const rows = await nePlaylistTracks(pls[i].pl);
       rows.forEach(function (t) {
-        const k = 'ne:' + t.neid;
+        const k = t.neid ? 'ne:' + t.neid : 'url:' + t.url;
+        if (!t.neid && !t.url) return;
         if (has.has(k)) { skip++; return; }
         has.add(k);
-        m.tracks.push({ id: uid(), neid: t.neid, pl: String(pls[i].pl), title: t.title, artist: t.artist, album: t.album, cover: t.cover, dur: t.dur, url: '', src: 'ne', ts: Date.now() });
+        m.tracks.push({ id: uid(), neid: t.neid || '', pl: String(pls[i].pl), title: t.title, artist: t.artist, album: t.album, cover: t.cover, dur: t.dur, url: t.neid ? '' : (t.url || ''), src: t.neid ? 'ne' : 'local', ts: Date.now() });
         plAdd++;
       });
     } catch (e) { toast('「' + pls[i].label + '」读取失败'); }
