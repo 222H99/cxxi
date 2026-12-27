@@ -3460,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v113';
+const APP_VER = 'v114';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10891,7 +10891,7 @@ function initExtras() {
 const NE_API = 'https://api.neteasemusic.davidblackcn.online';
 /* 站点默认的 QQ 音乐扫码服务地址：填上之后，所有访客打开 QQ 音乐页就能直接点「扫码登录」，
    不用自己填地址；谁扫码登录态就只回给谁。留空 = 每个人自己填。 */
-const QQ_DEFAULT_API = '';
+const QQ_DEFAULT_API = 'https://radiant-sunflower-d8a303.netlify.app/.netlify/functions/qq';
 const NE_CK_LS = 'muNeCookie';
 const NE_USER_LS = 'muNeUser';
 
