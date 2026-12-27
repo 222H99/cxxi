@@ -2451,8 +2451,11 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
           <div id="qqMe"></div>
           <div class="qq-stat" id="qqStat" style="padding:2px 4px 0"></div>
           <div class="qq-card" style="margin-top:10px">
-            <div class="qq-t">服务地址</div>
-            <input id="qqApi" class="qq-in" placeholder="站点默认地址（要换自己的就填这里）" autocomplete="off" spellcheck="false">
+            <div class="qq-fold" id="qqApiFold" style="display:none">换成我自己的服务地址<span>▾</span></div>
+            <div id="qqApiRow" style="display:none">
+              <div class="qq-t">服务地址</div>
+              <input id="qqApi" class="qq-in" placeholder="站点默认地址（要换自己的就填这里）" autocomplete="off" spellcheck="false">
+            </div>
             <div class="mu-acts" style="margin-top:12px">
               <button class="mu-pill main" id="qqQrBtn">扫码登录</button>
               <button class="mu-pill ghost" id="qqQrRefresh">刷新二维码</button>
@@ -2478,7 +2481,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
             <button class="mu-pill main" id="qqGo">搜索</button>
           </div>
           <div id="qqRes"></div>
-          <div class="nl-note">· 已经内置扫码服务，直接用，不用自己填地址。<br>· 谁扫码是谁的：登录态只留在自己这台浏览器里，服务端只转发、不存账号，站点公开也不串号。<br>· 想退出：上面用户卡右边点「退出」，本机登录态立刻清空。<br>· 想换成自己的服务：把地址填在上面的输入框，保存即可。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
+          <div class="nl-note">· 已经内置扫码服务，直接用，不用自己填地址。<br>· 谁扫码是谁的：登录态只留在自己这台浏览器里，服务端只转发、不存账号，站点公开也不串号。<br>· 想退出：上面用户卡右边点「退出」，本机登录态立刻清空。<br>· 想换成自己的服务：点上面「换成我自己的服务地址」展开再填。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
         </div>
       </div>
     </section>
@@ -3461,7 +3464,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v121';
+const APP_VER = 'v122';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11156,13 +11159,14 @@ async function qqQrPoll() {
 }
 async function qqLogout() {
   const m = musicS();
-  m.qqCookie = ''; m.qqNick = ''; m.qqAvatar = '';
+  m.qqCookie = ''; m.qqNick = ''; m.qqAvatar = ''; m.qqUin = '';
   musicSave();
   qqQrHide();
   _qqPlCache = null;
   toast('已退出 QQ 音乐（本机登录态已清空）');
-  renderQqPage();
-  qqLoadPage();
+  try { renderQqPage(); } catch (e) { }
+  try { qqLoadPage(); } catch (e) { }
+  try { renderMusic(); } catch (e) { }
 }
 function bindQqPage() {
   if ($('#qqQrBtn')) $('#qqQrBtn').onclick = qqQrLogin;
@@ -11176,6 +11180,19 @@ function bindQqPage() {
     if (box) box.style.display = open ? 'none' : '';
     $('#qqFold').classList.toggle('open', !open);
   };
+  /* 有内置默认服务地址时，服务地址输入框整块收起来（含高级折叠），普通用户只看扫码 */
+  const row = $('#qqApiRow'), fold = $('#qqApiFold');
+  if (row && fold) {
+    const has = !!QQ_DEFAULT_API || !!musicS().qqApi;
+    row.style.display = has ? 'none' : '';
+    fold.style.display = has ? '' : 'none';
+    fold.classList.remove('open');
+    fold.onclick = function () {
+      const open = row.style.display !== 'none';
+      row.style.display = open ? 'none' : '';
+      fold.classList.toggle('open', !open);
+    };
+  }
 }
 function renderQqPage() {
   const c = qqCfg();
@@ -11664,7 +11681,7 @@ function renderMusic() {
     '<button class="mu-pill main" id="muPlayAll">' + svg('play', 'sm') + '播放全部</button>' +
     '<button class="mu-pill ghost" id="muSearchBtn">' + svg('search', 'sm') + '搜索</button>' +
     '<button class="mu-pill ghost" id="muNeBtn">' + (ck ? '网易云' : '登录网易云') + '</button>' +
-    '<button class="mu-pill ghost" id="muQqBtn">' + (qOn ? qNick : (qqHas() ? 'QQ 音乐' : 'QQ 音乐登录')) + '</button>' +
+    '<button class="mu-pill ghost" id="muQqBtn">' + (qOn ? 'QQ 音乐' : (qqHas() ? 'QQ 音乐' : 'QQ 音乐登录')) + '</button>' +
     '</div></div></div>';
   let listHtml = '';
   if (!n) {
@@ -11688,7 +11705,14 @@ function renderMusic() {
   if ($('#muPlayAll')) $('#muPlayAll').onclick = function () { if (!musicS().tracks.length) return openMusicSearch(); muLoad(0, true); };
   if ($('#muSearchBtn')) $('#muSearchBtn').onclick = openMusicSearch;
   if ($('#muNeBtn')) $('#muNeBtn').onclick = openMusicLogin;
-  if ($('#muQqBtn')) $('#muQqBtn').onclick = openQqPage;
+  if ($('#muQqBtn')) $('#muQqBtn').onclick = function () {
+    const mm = musicS();
+    if (!mm.qqCookie) return openQqPage();
+    modalChoose({ title: 'QQ 音乐', desc: (mm.qqNick || (mm.qqUin ? ('QQ ' + mm.qqUin) : '已登录')), options: [{ label: '我的 QQ 歌单', value: 'go' }, { label: '退出登录', value: 'out' }] }).then(function (r) {
+      if (r === 'go') openQqPage();
+      else if (r === 'out') qqLogout();
+    });
+  };
   if ($('#qqSave')) $('#qqSave').onclick = qqSaveCfg;
   if ($('#qqLoad')) $('#qqLoad').onclick = qqReload;
   if ($('#qqGo')) $('#qqGo').onclick = qqShowRes;
