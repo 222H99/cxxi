@@ -3460,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v111';
+const APP_VER = 'v112';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10999,12 +10999,12 @@ function qqHas() { return !!qqCfg().api; }
 async function qqReq(path, ms) {
   const c = qqCfg();
   if (!c.api) throw new Error('还没填服务地址');
-  const sep = path.indexOf('?') >= 0 ? '&' : '?';
-  const url = c.api + path + (c.cookie ? (sep + 'cookieStr=' + encodeURIComponent(c.cookie)) : '');
+  const url = c.api + path;
   let ctl = null, to = 0;
   try { ctl = new AbortController(); to = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, ms || 20000); } catch (e) { }
   try {
-    const r = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+    const hd = c.cookie ? { 'X-QQ-Cookie': c.cookie } : {};
+    const r = await fetch(url, { mode: 'cors', credentials: 'omit', headers: hd, signal: ctl ? ctl.signal : undefined });
     let j = null;
     try { j = await r.json(); } catch (e) { j = null; }
     if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ('HTTP ' + r.status));
@@ -11016,13 +11016,13 @@ async function qqGet(path, params, ms) {
   const c = qqCfg();
   if (!c.api) throw new Error('还没填服务地址');
   const q = Object.assign({}, params || {});
-  if (c.cookie) q.cookieStr = c.cookie;
   const qs = Object.keys(q).filter(function (k) { return q[k] !== undefined && q[k] !== null && q[k] !== ''; })
     .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&');
   let ctl = null, to = 0;
   try { ctl = new AbortController(); to = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, ms || 15000); } catch (e) { }
   try {
-    const r = await fetch(c.api + path + (qs ? '?' + qs : ''), { signal: ctl ? ctl.signal : undefined, mode: 'cors', credentials: 'omit' });
+    const hd = c.cookie ? { 'X-QQ-Cookie': c.cookie } : {};
+    const r = await fetch(c.api + path + (qs ? '?' + qs : ''), { signal: ctl ? ctl.signal : undefined, mode: 'cors', credentials: 'omit', headers: hd });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   } finally { if (to) clearTimeout(to); }
