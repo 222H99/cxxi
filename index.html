@@ -1503,15 +1503,18 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .call-card .cbtn.ok{background:var(--accent);color:#fff}
 .call-card .cbtn.no{background:rgba(0,0,0,.07);color:#333}
 .call-card .mr{display:none;align-items:center;gap:9px}
-.call-card.mini{width:198px;padding:9px 11px;border-radius:16px;text-align:left}
-.call-card.mini .cava{width:30px;height:30px;margin:0;font-size:13px;border-radius:9px}
-.call-card.mini .cname{font-size:12.5px}
+/* 通话小窗：圆形球，头像占满，计时挂在球下方，右下角红色挂断 */
+.call-card.mini{width:78px;height:78px;padding:0;border-radius:50%;text-align:center;overflow:visible;background:rgba(255,255,255,.92)}
 .call-card.mini .csub,.call-card.mini .cbtns,.call-card.mini .ch,.call-card.mini .big-wrap{display:none}
-.call-card.mini .mr{display:flex}
-.call-card.mini .ctimer{font-size:10.5px;margin-top:1px;color:#8e8e8e}
+.call-card.mini .mr{display:block;position:relative;width:78px;height:78px;padding:0;gap:0}
+.call-card.mini .mr .cava{position:absolute;left:0;top:0;width:78px;height:78px;margin:0;font-size:27px;border-radius:50%}
+.call-card.mini .cname{display:none}
+.call-card.mini .ctimer{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);margin:0;min-height:0;
+  font-size:10px;font-weight:600;padding:1px 8px;border-radius:10px;background:rgba(0,0,0,.62);color:#fff;white-space:nowrap}
+.call-card.mini .mr .hang{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;border-radius:50%;padding:0;font-size:11px;
+  box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .call-card .mr .hang{flex:0 0 auto;height:26px;padding:0 9px;border-radius:8px;background:#E64340;color:#fff;font-size:11px;font-weight:600;border:0;cursor:pointer}
-.call-card.mini .mr{gap:8px}
-.call-card.mini .cname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 [data-skin="night"] .call-card{background:rgba(38,38,42,.88);border-color:rgba(255,255,255,.10)}
 [data-skin="night"] .call-card .cname{color:#F1F3F6}
 [data-skin="night"] .call-card .ctimer{color:#C4CAD4}
@@ -1764,6 +1767,11 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .mm-art{font-size:9.5px;color:rgba(255,255,255,.72);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mm-ctrl{display:flex;gap:4px;flex:0 0 auto}
 .mu-mini .mm-fill{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--accent);z-index:4;transition:width .2s}
+/* 缩小成圆形小球 */
+.mu-mini.tiny{width:58px;border-radius:50%;border-color:rgba(255,255,255,.22)}
+.mu-mini.tiny .mm-bot,.mu-mini.tiny .mm-fill,.mu-mini.tiny .mm-grad{display:none}
+.mu-mini.tiny .mm-top{top:-1px;right:-1px;gap:0}
+.mu-mini.tiny #muMiniMin{display:none}
 /* 播放页（背景跟四个切换页共用） */
 #pageMusicPlay{background:var(--bg);color:var(--text);overflow:hidden}
 .mp-wrap{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;
@@ -2467,7 +2475,7 @@ https://example.com/2.mp3"></textarea>
     <div class="mu-mini" id="muMini">
       <div class="mm-cov" id="muMiniCov"><span>♪</span></div>
       <div class="mm-grad"></div>
-      <div class="mm-top"><button class="mm-btn" id="muMiniClose" aria-label="关闭"></button></div>
+      <div class="mm-top"><button class="mm-btn" id="muMiniMin" aria-label="缩小"></button><button class="mm-btn" id="muMiniClose" aria-label="关闭"></button></div>
       <div class="mm-bot">
         <div class="mm-tx" id="muMiniOpen"><div class="mm-name" id="muMiniName">—</div><div class="mm-art" id="muMiniArt">—</div></div>
         <div class="mm-ctrl">
@@ -2543,7 +2551,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v94';
+const APP_VER = 'v95';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3156,7 +3164,7 @@ async function loadAll() {
   const svsTa = await kvGet('surveys_ta');
   S.taSurveys = Array.isArray(svsTa) ? svsTa : [];
   const mu = await kvGet('music');
-  if (mu && typeof mu === 'object') S.music = { tracks: Array.isArray(mu.tracks) ? mu.tracks : [], cur: typeof mu.cur === 'number' ? mu.cur : -1, loop: mu.loop || 'all', vol: mu.vol == null ? 1 : mu.vol, miniPos: (mu.miniPos && typeof mu.miniPos.x === 'number') ? mu.miniPos : null };
+  if (mu && typeof mu === 'object') S.music = { tracks: Array.isArray(mu.tracks) ? mu.tracks : [], cur: typeof mu.cur === 'number' ? mu.cur : -1, loop: mu.loop || 'all', vol: mu.vol == null ? 1 : mu.vol, miniPos: (mu.miniPos && typeof mu.miniPos.x === 'number') ? mu.miniPos : null, miniTiny: !!mu.miniTiny };
   const feed = await kvGet('feed');
   if (feed && typeof feed === 'object') S.feed = { posts: feed.posts || [], letters: feed.letters || [], favs: feed.favs || [], follows: feed.follows || [], hls: feed.hls || [], fans: feed.fans || 0, pending: Array.isArray(feed.pending) ? feed.pending : [], stat: feed.stat || { posts: null, fans: null, follows: null }, notifs: Array.isArray(feed.notifs) ? feed.notifs : [] };
   const id = (S.chatId && S.chats.some(c => c.id === S.chatId)) ? S.chatId : (S.chats[0] || {}).id;
@@ -6987,6 +6995,16 @@ async function openTaProfileById(cid) {
   renderProfilePage();
   openPage('pageProfile');
 }
+/* 动态红点：有比「上次看过」更新的动态才亮，进动态页即清 */
+function feedUnreadNew() {
+  const seen = Number(S.feed.seenAt || 0);
+  if (!seen) return false;
+  return (S.feed.posts || []).some(function (p) { return (p.ts || 0) > seen; });
+}
+function markFeedSeen() {
+  S.feed.seenAt = Date.now();
+  try { saveFeed(); } catch (e) { }
+}
 function renderDiscover() {
   const s = S.settings;
   const posts = (S.feed.posts || []).length;
@@ -7002,7 +7020,7 @@ function renderDiscover() {
       '</button>';
   };
   let html = '<div class="wx-sec" style="margin-top:8px">' +
-    row({ k: 'feed', label: '动态', color: '#4CAF50', icon: 'moment', dot: posts > 0 }) +
+    row({ k: 'feed', label: '动态', color: '#4CAF50', icon: 'moment', dot: feedUnreadNew() }) +
     row({ k: 'notif', label: '消息通知', color: '#3C7DF5', icon: 'bell', dot: notifUnread() > 0 }) +
     '</div><div class="wx-sec">' +
     row({ k: 'music', label: '音乐', color: ((S.settings.skin && S.settings.skin.accent) || '#8A8F98'), icon: 'music', dot: false }) +
@@ -7015,7 +7033,7 @@ function renderDiscover() {
     '</div>';
   $('#discoverBody').innerHTML = html;
   const acts = {
-    feed: function () { renderFeed(); openPage('pageFeed'); },
+    feed: function () { markFeedSeen(); renderFeed(); openPage('pageFeed'); renderDiscover(); },
     notif: function () { openNotifList(); },
     letters: function () { renderLetters(); openPage('pageLetters'); },
     favs: function () { renderFavs(); openPage('pageFavs'); },
@@ -7037,7 +7055,8 @@ async function saveFeed() {
     fans: S.feed.fans || 0,
     pending: Array.isArray(S.feed.pending) ? S.feed.pending : [],
     stat: (S.feed.stat && typeof S.feed.stat === 'object') ? S.feed.stat : { posts: null, fans: null, follows: null },
-    notifs: Array.isArray(S.feed.notifs) ? S.feed.notifs.slice(0, 120) : []
+    notifs: Array.isArray(S.feed.notifs) ? S.feed.notifs.slice(0, 120) : [],
+    seenAt: Number(S.feed.seenAt) || 0            /* 动态红点基线：看过就消 */
   };
   let json = '';
   try { json = JSON.stringify(S.feed); } catch (e) { json = ''; }
@@ -10063,6 +10082,7 @@ function renderMuMini() {
   });
   const on = !!t && !hide;
   mini.classList.toggle('show', on);
+  mini.classList.toggle('tiny', !!musicS().miniTiny);
   if (on) muMiniPlace();
 }
 let muMiniDragBound = false;
@@ -10515,7 +10535,24 @@ function bindMusicUI() {
   if ($('#muMiniToggle')) { $('#muMiniToggle').innerHTML = svg('play', 'xs'); $('#muMiniToggle').onclick = function (e) { e.stopPropagation(); muPlayPause(); }; }
   if ($('#muMiniNext')) { $('#muMiniNext').innerHTML = svg('next', 'xs'); $('#muMiniNext').onclick = function (e) { e.stopPropagation(); muNext(1); }; }
   if ($('#muMiniOpen')) $('#muMiniOpen').onclick = function () { if (!window.__mmMoved) openMusicPlay(); };
-  if ($('#muMiniCov')) $('#muMiniCov').onclick = function () { if (!window.__mmMoved) openMusicPlay(); };
+  if ($('#muMiniMin')) {
+    $('#muMiniMin').innerHTML = '<span style="font-size:15px;line-height:1;margin-top:-2px">–</span>';
+    $('#muMiniMin').onclick = function (e) {
+      e.stopPropagation();
+      const el = $('#muMini'); el.classList.add('tiny');
+      const m = musicS(); m.miniTiny = true; musicSave(); muMiniPlace();
+    };
+  }
+  if ($('#muMiniCov')) $('#muMiniCov').onclick = function () {
+    if (window.__mmMoved) return;
+    const el = $('#muMini');
+    if (el.classList.contains('tiny')) {
+      el.classList.remove('tiny');
+      const m = musicS(); m.miniTiny = false; musicSave(); muMiniPlace();
+      return;
+    }
+    openMusicPlay();
+  };
   if ($('#muMiniClose')) $('#muMiniClose').innerHTML = svg('close', 'xs');
   if ($('#muMiniClose')) $('#muMiniClose').onclick = function (e) {
     e.stopPropagation();
@@ -10558,6 +10595,8 @@ async function init() {
     initExtras();
     bindMusicUI();
     startFeedScheduler();
+    /* 动态红点基线：装好这一刻之前的动态都算看过 */
+    if (!S.feed.seenAt) { S.feed.seenAt = Date.now(); try { await saveFeed(); } catch (e) { } }
     autoVersionCheck();
     try { scheduleDayCardRotate(); } catch (e) { }
     try { await callRestore(); } catch (e) { }
