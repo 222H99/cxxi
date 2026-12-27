@@ -2543,7 +2543,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v93';
+const APP_VER = 'v94';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3553,7 +3553,8 @@ async function deliverReply(chatId) {
   const chat = S.chats.find(c => c.id === (chatId || S.chatId)) || currentChat();
   if (!chat) return;
   const r = pickReply(chat);
-  const taSt = stickersOf('ta', chat.id);
+  /* TA 可以用自己的表情，也可以用我的 */
+  const taSt = stickersOf('ta', chat.id).concat(stickersOf('me', chat.id));
   let m, tplTa = null;
   const patRate = (S.settings.patRate == null ? 5 : Number(S.settings.patRate));
   const joinRate = (S.settings.joinRate == null ? 5 : Number(S.settings.joinRate));
@@ -3633,7 +3634,11 @@ function callSave(force) {
   try {
     if (!force && Date.now() - (callSave._t || 0) < 1500) return;
     callSave._t = Date.now();
-    if (!Call.on) { localStorage.removeItem(CALL_KEY); return; }
+    if (!Call.on) {
+      localStorage.removeItem(CALL_KEY);
+      try { if (typeof dbDel === 'function') dbDel('kv', 'call_state'); } catch (e) { }
+      return;
+    }
     var _st = {
       chatId: Call.chatId, dir: Call.dir, connected: Call.connected,
       connectedAt: Call.connectedAt || Call.t0 || 0, mini: Call.mini, scale: Call.scale, ts: Date.now()
@@ -3782,9 +3787,9 @@ async function callRestore() {
   if (!st || !st.chatId) return;
   const tooOld = Date.now() - (Number(st.ts) || 0) > 12 * 3600 * 1000;
   const abandonedOut = !st.connected && st.dir === 'out';   /* 还没接通的去电，过了这么久就当已取消 */
-  if (tooOld || abandonedOut) { try { localStorage.removeItem(CALL_KEY); } catch (e) { } return; }
+  if (tooOld || abandonedOut) { try { localStorage.removeItem(CALL_KEY); } catch (e) { } try { dbDel('kv', 'call_state'); } catch (e) { } return; }
   const c = (S.chats || []).find(function (x) { return x.id === st.chatId; });
-  if (!c) { try { localStorage.removeItem(CALL_KEY); } catch (e) { } return; }
+  if (!c) { try { localStorage.removeItem(CALL_KEY); } catch (e) { } try { dbDel('kv', 'call_state'); } catch (e) { } return; }
   try { await switchChat(c.id); } catch (e) { }
   openCall({ dir: st.dir === 'out' ? 'out' : 'in', restore: st });
   if (st.connected) toast('通话已恢复，接着计时');
@@ -3928,8 +3933,11 @@ async function sendTemplate(tpl) {
 }
 async function openRed(m) {
   const amt = '¥' + Number(m.amount || 0).toFixed(2);
+  if (m.side === 'me') {
+    if (m.opened) return modalChoose({ title: '红包', desc: amt + ' · ' + (m.grabbedName || '对方') + ' 已领取', options: [{ label: '好', value: true }] });
+    return modalChoose({ title: '红包已发出', desc: amt + ' · 等对方来领', options: [{ label: '知道了', value: true }] });
+  }
   if (m.opened) return modalChoose({ title: '红包', desc: amt + ' · 已经领过了', options: [{ label: '好', value: true }] });
-  if (m.side === 'me') return modalChoose({ title: '红包已发出', desc: amt + ' · 等对方来领', options: [{ label: '知道了', value: true }] });
   const v = await modalChoose({ title: '拆开红包', desc: (S.settings.taName || 'TA') + ' 发来 ' + amt, options: [{ label: '开', value: true, primary: true }] });
   if (v !== true) return;
   m.opened = true;
@@ -4259,6 +4267,24 @@ async function saveSurvey() {
   toast(store ? '已保存「' + title + '」' : '已取消保存');
 }
 
+function taGrabRedLater(m) {
+  const c = currentChat();
+  const cid = m.chatId || (c && c.id);
+  const wait = 2000 + Math.random() * 6000;   /* 2–8 秒内 TA 来领 */
+  setTimeout(function () {
+    (async function () {
+      try {
+        const cur = (S.messages || []).find(x => x.id === m.id);
+        if (!cur || cur.opened) return;
+        cur.opened = true;
+        cur.grabbedName = c ? (chatRemark(c) || c.name || 'TA') : 'TA';
+        await dbPut('messages', cur);
+        if (S.chatId === cur.chatId) { renderChatAll(true); toast(cur.grabbedName + ' 领了你的红包'); }
+        renderChatList();
+      } catch (e) { }
+    })();
+  }, wait);
+}
 async function sendRed() {
   const v = await modalPrompt({ title: '发红包', desc: '发到当前聊天，金额不设上限', value: '6.66', placeholder: '金额', okText: '塞钱进红包' });
   if (v === null) return;
@@ -4266,7 +4292,8 @@ async function sendRed() {
   if (!isFinite(_n) || _n <= 0) _n = 6.66;
   const amt = Math.max(0.01, Math.round(_n * 100) / 100);
   closePanel();
-  await pushMessage({ side: 'me', kind: 'red', amount: amt, opened: false });
+  const _rm = await pushMessage({ side: 'me', kind: 'red', amount: amt, opened: false });
+  if (_rm) taGrabRedLater(_rm);
 }
 async function sendSurveyMine() {
   closePanel();
@@ -5022,11 +5049,12 @@ async function importCardsJSON(file) {
 
   if (target !== S.chatId) await switchChat(target);
   S.ui.cardKind = kind; S.ui.cardGroup = 'all'; S.ui.cardPick = false; S.ui.cardSel = [];
+  backAllPages(); openPage('pageCards');
   renderCardsPage(); renderCardLib(); renderCardPanel();
+  try { renderCardsPage(); } catch (e) { }
   if (!add) { toast('「' + (tc.name || 'TA') + '」的字卡里全都有，跳过 ' + skip + ' 条', 2400); }
   else {
     toast('已把 ' + add + ' 张字卡导进「' + (tc.name || 'TA') + '」' + (skip ? '，跳过重复 ' + skip : '') + (newGroups ? '，新建 ' + newGroups + ' 组' : ''), 2600);
-    backAllPages(); openPage('pageCards');
   }
 }
 
@@ -5129,7 +5157,8 @@ function renderStickerPanel() {
     btn.onclick = () => {
       const st = S.stickers.find(x => x.id === btn.dataset.sid);
       if (!st) return;
-      if ((st.owner || 'me') === 'ta') sendStickerAsTa(st.assetId); else sendSticker(st.assetId);
+      /* 只以自己的身份发；TA 的表情只是图库来源，不能替他发 */
+      sendSticker(st.assetId);
     };
   });
   bindLongPress(p, '.sticker-cell', el => deleteSticker(el.dataset.sid));
@@ -7324,7 +7353,7 @@ function hashN(seed, min, max) { return min + (igHash(String(seed)) % (max - min
 function postNums(p) {
   const likes = (p.likes || []).length;
   return {
-    cmt: (p.comments || []).length,
+    cmt: (p.comments || []).reduce(function (a, c) { return a + 1 + ((c.replies || []).length); }, 0),
     rt: hashN(p.id + 'r', 0, 40) + (p.rts || []).length,
     like: likes + hashN(p.id + 'l', 3, 900),
     fav: hashN(p.id + 'f', 0, 20) + (p.favs || []).length,
@@ -7634,7 +7663,8 @@ async function openNotifList() {
   const unread = notifs().filter(n => !n.read);
   if (unread.length) {
     unread.forEach(n => { n.read = true; });
-    await saveFeed(); paintNotifDot(); renderNotif();
+    await saveFeed();
+    paintNotifDot(); renderNotif(); refreshFeedViews();
   }
 }
 function renderNotif() {
@@ -8099,16 +8129,16 @@ function lettersCfg() {
   return {
     rate: clamp(num(s.letterRate, 55), 0, 100),
     gapMin: Math.max(1, num(s.letterGapMin, 120)),
-    perDay: Math.max(1, num(s.letterPerDay, 3)),
+    perDay: Math.max(1, num(s.letterPerDay, 3)),   /* 不限量：想写多少写多少 */
     replyRate: clamp(num(s.letterReplyRate, 80), 0, 100),
     replyFastSec: Math.max(60, Math.round(num(s.letterReplyFastSec, 60))),
     /* 最慢不能比最快还小，否则会出现「12–5 分钟」这种反着的区间 */
     replySlowSec: (function (f) { return Math.max(f, Math.round(num(s.letterReplySlowSec, 300))); })(Math.max(60, Math.round(num(s.letterReplyFastSec, 60)))),
     replyMax: Math.max(1, num(s.letterReplyMax, 2)),
-    minLines: Math.min(6, Math.max(1, num(s.letterMinLines, 1))),
-    maxLines: Math.min(6, Math.max(1, num(s.letterMaxLines, 2))),
-    replyMinLines: Math.min(6, Math.max(1, num(s.letterReplyMinLines, 1))),
-    replyMaxLines: Math.min(6, Math.max(1, num(s.letterReplyMaxLines, 1)))
+    minLines: Math.min(60, Math.max(1, num(s.letterMinLines, 1))),
+    maxLines: Math.min(60, Math.max(1, num(s.letterMaxLines, 2))),
+    replyMinLines: Math.min(60, Math.max(1, num(s.letterReplyMinLines, 1))),
+    replyMaxLines: Math.min(60, Math.max(1, num(s.letterReplyMaxLines, 1)))
   };
 }
 function letterReplies(l) {
@@ -8448,13 +8478,13 @@ function renderLetterCfg() {
   };
   bindNum('#inLtRate', 'letterRate', function (v) { return clamp(isNaN(v) ? 55 : v, 0, 100); });
   bindNum('#inLtGap', 'letterGapMin', function (v) { return clamp(isNaN(v) ? 120 : v, 1, 1440); });
-  bindNum('#inLtPerDay', 'letterPerDay', function (v) { return clamp(isNaN(v) ? 3 : v, 1, 50); });
+  bindNum('#inLtPerDay', 'letterPerDay', function (v) { return clamp(isNaN(v) ? 3 : v, 1, 9999); });
   bindNum('#inLtReplyRate', 'letterReplyRate', function (v) { return clamp(isNaN(v) ? 80 : v, 0, 100); });
-  bindNum('#inLtReplyMax', 'letterReplyMax', function (v) { return clamp(isNaN(v) ? 2 : v, 1, 20); }); /* 旧项已下线，保留绑定兼容老设置 */
-  bindNum('#inLtMin', 'letterMinLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 6); });
-  bindNum('#inLtMax', 'letterMaxLines', function (v) { return clamp(isNaN(v) ? 2 : v, 1, 6); });
-  bindNum('#inLtRepMin', 'letterReplyMinLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 6); });
-  bindNum('#inLtRepMax', 'letterReplyMaxLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 6); });
+  bindNum('#inLtReplyMax', 'letterReplyMax', function (v) { return clamp(isNaN(v) ? 2 : v, 1, 200); }); /* 旧项已下线，保留绑定兼容老设置 */
+  bindNum('#inLtMin', 'letterMinLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 60); });
+  bindNum('#inLtMax', 'letterMaxLines', function (v) { return clamp(isNaN(v) ? 2 : v, 1, 60); });
+  bindNum('#inLtRepMin', 'letterReplyMinLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 60); });
+  bindNum('#inLtRepMax', 'letterReplyMaxLines', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 60); });
   bindNum('#inLtFast', 'letterReplyFastSec', function (v) { return clamp(isNaN(v) ? 1 : v, 1, 600) * 60; });
   bindNum('#inLtSlow', 'letterReplySlowSec', function (v) { return clamp(isNaN(v) ? 5 : v, 2, 720) * 60; });
 }
