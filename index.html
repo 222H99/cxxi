@@ -1943,6 +1943,24 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
 [data-skin="night"] .cr-d{color:#A7AEB9}
 [data-skin="night"] .cr-t,[data-skin="night"] .cr-id{color:#8A93A0}
 [data-skin="night"] .cr-foot{color:#7F8794}
+.cr-notice{margin:14px 14px 0;padding:16px 16px 6px;border-radius:22px;
+ background:rgba(255,255,255,.55);border:.5px solid rgba(255,255,255,.78);
+ box-shadow:0 10px 28px rgba(20,24,30,.06),inset 0 1px 0 rgba(255,255,255,.9);
+ -webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+.cr-nh{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#141414;letter-spacing:.05em}
+.cr-nh::before{content:'';width:4px;height:13px;border-radius:2px;background:var(--accent,#3B82F6)}
+.cr-nd{font-size:12px;line-height:1.65;color:#6f757e;margin:7px 0 2px}
+.cr-nitem{display:flex;gap:11px;padding:11px 0;border-top:.5px solid rgba(0,0,0,.055)}
+.cr-ni{flex:0 0 auto;font-size:10.5px;font-weight:700;color:#9aa0a8;letter-spacing:.08em;padding-top:2.5px}
+.cr-nb{flex:1 1 auto;min-width:0}
+.cr-nt{font-size:13.5px;font-weight:600;color:#141414;line-height:1.45}
+.cr-nx{font-size:12px;line-height:1.68;color:#6f757e;margin-top:3px}
+[data-skin="night"] .cr-notice{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.1);
+ box-shadow:0 10px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+[data-skin="night"] .cr-nh,[data-skin="night"] .cr-nt{color:#EDEFF3}
+[data-skin="night"] .cr-nd,[data-skin="night"] .cr-nx{color:#A7AEB9}
+[data-skin="night"] .cr-ni{color:#8A93A0}
+[data-skin="night"] .cr-nitem{border-top-color:rgba(255,255,255,.08)}
 
 /* ===== 密码页可选样式：极简线框 / 玻璃圆键 ===== */
 .lk-ico{display:none;margin-bottom:14px;opacity:.4}
@@ -2559,7 +2577,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v100';
+const APP_VER = 'v101';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8708,8 +8726,27 @@ function renderCredits() {
       (desc ? '<div class="cr-d">' + desc + '</div>' : '') +
       '</div>';
   };
+  const rules = [
+    ['01', '禁止二传二改',
+      '本站只在本链接使用，谢绝任何转存、搬运、二次修改与二次分发。外传出去的副本不会跟随更新，并且会直接停用。'],
+    ['02', '完全免费',
+      '没有任何收费、赞助或付费解锁，全部功能都免费开放。遇到拿本站名义收钱的，都不是本人，别上当。'],
+    ['03', '未成年人请勿使用',
+      '站内文案、信纸与对话都是自定义的虚构内容，不适合未成年人。未满十八岁请直接离开。'],
+    ['04', '后果自负',
+      '你的文字与照片只存在你自己的设备里，作者接触不到、也无法恢复。因使用本站产生的一切后果，由使用者本人承担。']
+  ];
+  const ruleHtml = rules.map(function (r) {
+    return '<div class="cr-nitem"><div class="cr-ni">' + r[0] + '</div><div class="cr-nb">' +
+      '<div class="cr-nt">' + r[1] + '</div><div class="cr-nx">' + r[2] + '</div></div></div>';
+  }).join('');
   body.innerHTML =
-    '<div class="tip">本站能长成现在这样，多亏下面这几位。</div>' +
+    '<div class="cr-notice">' +
+      '<div class="cr-nh">使用须知</div>' +
+      '<div class="cr-nd">本站是个人自用作品，用之前请先读完这四条。</div>' +
+      ruleHtml +
+    '</div>' +
+    '<div class="tip" style="margin-top:14px">本站能长成现在这样，多亏下面这几位。</div>' +
     '<div class="sec-title" style="margin:12px 0 2px 18px">灵感来源</div>' +
     '<div class="cr-wrap">' +
       block('字卡', 'milk 字卡 · 小红书 @milk <span class="cr-id">ID 2777299956</span>',
@@ -8724,7 +8761,7 @@ function renderCredits() {
       block('美化（导入文件套用站点样式）', '「泡泡信号」作者 @不要吃甲鱼 <span class="cr-id">ID Yulllp333</span>',
         '这套美化导入的思路借鉴于「泡泡信号」，致谢。') +
     '</div>' +
-    '<div class="cr-foot">以上仅作来源说明，本站为个人自用、纯本地存储。</div>';
+    '<div class="cr-foot">以上仅作来源说明。本站为个人自用、纯本地存储、完全免费，禁止二传二改，未成年人请勿使用。</div>';
 }
 
 /* 检查更新：有 Service Worker 就让它去拉新包，没有就直接比 sw.js 里的版本号 */
