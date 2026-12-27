@@ -2577,7 +2577,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v101';
+const APP_VER = 'v102';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8746,7 +8746,6 @@ function renderCredits() {
       '<div class="cr-nd">本站是个人自用作品，用之前请先读完这四条。</div>' +
       ruleHtml +
     '</div>' +
-    '<div class="tip" style="margin-top:14px">本站能长成现在这样，多亏下面这几位。</div>' +
     '<div class="sec-title" style="margin:12px 0 2px 18px">灵感来源</div>' +
     '<div class="cr-wrap">' +
       block('字卡', 'milk 字卡 · 小红书 @milk <span class="cr-id">ID 2777299956</span>',
