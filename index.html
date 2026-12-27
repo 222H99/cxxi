@@ -2477,7 +2477,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
             <button class="mu-pill main" id="qqGo">搜索</button>
           </div>
           <div id="qqRes"></div>
-          <div class="nl-note">· 服务地址 = Render 部署完给你的 https://xxx.onrender.com（结尾不带 /）。<br>· 站点公开给多人用也不串号：谁扫码，登录态只留在谁自己的浏览器里，服务端只做转发、不存账号。<br>· 想退出：上面用户卡右边点「退出」，本机登录态立刻清空。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
+          <div class="nl-note">· 已经内置扫码服务，直接用，不用自己填地址。<br>· 谁扫码是谁的：登录态只留在自己这台浏览器里，服务端只转发、不存账号，站点公开也不串号。<br>· 想退出：上面用户卡右边点「退出」，本机登录态立刻清空。<br>· 想换成自己的服务：把地址填在上面的输入框，保存即可。<br>· 没配服务也能用：下面搜歌走公开接口，试听档音质。</div>
         </div>
       </div>
     </section>
@@ -3460,7 +3460,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v114';
+const APP_VER = 'v115';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
