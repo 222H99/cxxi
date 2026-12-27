@@ -1116,7 +1116,9 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 [data-skin="night"] .xp-rep+.xp-rep{border-top-color:rgba(255,255,255,.08)}
 .xp-cbar .ico{width:14px;height:14px}
 .xp-empty{padding:22px 16px;font-size:13px;color:#9AA0A8;text-align:center}
-.xp-input{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:9px 12px calc(9px + var(--safe-b));background:rgba(255,255,255,.78);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-top:.5px solid rgba(0,0,0,.06);z-index:60;transform:translateY(120%);transition:transform .2s ease}
+.xp-input{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:9px 12px calc(9px + var(--safe-b));
+  background:transparent;backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
+  border-top:.5px solid rgba(0,0,0,.06);z-index:60;transform:translateY(120%);transition:transform .2s ease}
 #pagePost.show ~ #xpInput,#pagePost.show .xp-input{transform:none}
 .xp-input.show{transform:none}
 .xp-me{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;box-shadow:0 0 0 2px #fff}
@@ -1160,7 +1162,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 [data-skin="night"] .xp-follow{background:#EDEFF2;color:#151517}
 [data-skin="night"] .xp-follow.on{background:transparent;border-color:rgba(255,255,255,.24);color:#EDEFF2}
 [data-skin="night"] .xp-bar,[data-skin="night"] .xp-c,[data-skin="night"] .xp-replybar{border-color:rgba(255,255,255,.08)}
-[data-skin="night"] .xp-input{background:rgba(24,24,28,.8);border-color:rgba(255,255,255,.08)}
+[data-skin="night"] .xp-input{background:transparent;border-color:rgba(255,255,255,.10)}
 [data-skin="night"] .xp-input input{background:rgba(255,255,255,.1);color:#EDEFF2}
 [data-skin="night"] .xp-input button{background:#EDEFF2;color:#151517}
 [data-skin="night"] .sel-box{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3)}
@@ -1243,8 +1245,8 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .lv-rmeta b{font-size:12.5px;color:#33373d;font-weight:600}
 .lv-rtx{margin-top:5px;font-size:13.5px;line-height:1.75;color:#33373d;white-space:pre-wrap;word-break:break-word}
 .lv-bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + var(--safe-b));
-  background:rgba(248,248,250,.86);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);
-  border-top:.5px solid rgba(0,0,0,.07);display:flex;gap:9px;align-items:flex-end;z-index:5}
+  background:transparent;backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);
+  border-top:.5px solid rgba(0,0,0,.06);display:flex;gap:9px;align-items:flex-end;z-index:5}
 .lv-bar textarea{flex:1;height:40px;min-height:40px;max-height:110px;border-radius:14px;border:.5px solid rgba(0,0,0,.1);
   background:rgba(255,255,255,.94);padding:10px 12px;font-size:13.5px;line-height:1.55;resize:none;outline:none;color:#22252a;
   font-family:inherit;box-sizing:border-box}
@@ -1270,7 +1272,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 [data-skin="night"] .lv-rmeta b{color:#C9CED7}
 [data-skin="night"] .lv-thread{border-top-color:rgba(255,255,255,.12)}
 [data-skin="night"] .lv-rep{border-bottom-color:rgba(255,255,255,.1)}
-[data-skin="night"] .lv-bar{background:rgba(24,24,28,.88);border-top-color:rgba(255,255,255,.1)}
+[data-skin="night"] .lv-bar{background:transparent;border-top-color:rgba(255,255,255,.10)}
 [data-skin="night"] .lv-bar textarea,[data-skin="night"] .ln-wrap textarea{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:#ECEDF0}
 
 /* 收藏 */
@@ -1695,12 +1697,14 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 }
 /* 页面底部工具条/输入条也用同一玻璃，避免上玻璃下实白 */
 .page > .page-foot, .page > .ln-foot, .page > .lv-bar{
-  background: rgba(255,255,255,.62) !important;
-  backdrop-filter: blur(18px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  background: transparent !important;
+  backdrop-filter: blur(18px) saturate(115%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(115%) !important;
+  border-top-color: rgba(0,0,0,.06) !important;
 }
 [data-skin="night"] .page > .page-foot, [data-skin="night"] .page > .ln-foot, [data-skin="night"] .page > .lv-bar{
-  background: rgba(27,27,31,.66) !important;
+  background: transparent !important;
+  border-top-color: rgba(255,255,255,.10) !important;
 }
 
 /* ================= 音乐（仿网易云） ================= */
@@ -2555,7 +2559,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v98';
+const APP_VER = 'v99';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7139,6 +7143,18 @@ function postsOfChat(cid) {
   const def = chatList()[0] && chatList()[0].id;
   return (S.feed.posts || []).filter(p => p.side !== 'me' && (p.by || def) === cid);
 }
+/* 可见范围文案 */
+function postVisLabel() {
+  const v = S.ui.postVis;
+  if (!v) return '公开';
+  const c = (S.chats || []).find(function (x) { return x.id === v; });
+  return '仅 ' + ((c && (c.nick || c.name)) || 'TA');
+}
+function postVisOf(p) {
+  if (!p || !p.vis) return '';
+  const c = (S.chats || []).find(function (x) { return x.id === p.vis; });
+  return '仅 ' + ((c && (c.nick || c.name)) || 'TA') + ' 可见';
+}
 function feedPostCard(p) {
   const a = postAuthor(p), n = postNums(p);
   const liked = (p.likes || []).indexOf('me') >= 0;
@@ -7154,7 +7170,8 @@ function feedPostCard(p) {
     '</div>' +
     '<div class="xp-tx">' + esc(p.text || '') + '</div>' +
     (p.img && ASSET_URLS.get(p.img) ? '<img class="xp-img" src="' + ASSET_URLS.get(p.img) + '" alt="">' : '') +
-    '<div class="xp-meta">' + hhmm(p.ts) + ' · ' + xDate(p.ts) + ' · ' + fmtViews(n.view) + ' 次查看</div>' +
+    '<div class="xp-meta">' + hhmm(p.ts) + ' · ' + xDate(p.ts) + ' · ' + fmtViews(n.view) + ' 次查看' +
+      (postVisOf(p) ? ' · <span style="color:#8a8f98">' + esc(postVisOf(p)) + '</span>' : '') + '</div>' +
     '<div class="xp-bar">' +
       '<button data-x="cmt">' + svg('chat') + n.cmt + '</button>' +
       '<button data-x="rt" class="' + (rtOn(p) ? 'on' : '') + '">' + svg('repeat') + n.rt + '</button>' +
@@ -7264,7 +7281,8 @@ function renderFeed() {
     (selMode ? posts.length + ' 条 · 选择模式' : posts.length + ' 条') + '</span>' +
     '<button class="ig-selbtn" id="igSel">' + (selMode ? '完成' : '选择') + '</button></div>' +
     '<div class="mo-compose"><textarea id="fdText" placeholder="发一条动态…（TA 会从字卡里挑一句回你）"></textarea>' +
-    '<div class="mo-post-tools"><button class="mo-pick" id="fdPickImg">' + svg('image', 'xs') + ' 照片</button></div>' +
+    '<div class="mo-post-tools"><button class="mo-pick" id="fdPickImg">' + svg('image', 'xs') + ' 照片</button>' +
+      '<button class="mo-pick" id="fdVis">' + svg('personAdd', 'xs') + ' ' + esc(postVisLabel()) + '</button></div>' +
     '<div id="fdPreview"></div>' +
     '<div class="mo-row"><button class="mo-btn" id="fdSend">发布</button></div></div>';
   if (!posts.length) html += '<div class="empty-line">还没有动态<br>发第一条试试</div>';
@@ -7303,6 +7321,14 @@ function renderFeed() {
   paintNotifDot();
   bindPostList($('#feedBody'), renderFeed);
   if ($('#fdPickImg')) $('#fdPickImg').onclick = function () { const f = $('#filePostImg'); if (f) f.click(); };
+  if ($('#fdVis')) $('#fdVis').onclick = async function () {
+    const items = [{ label: '公开（都看得到）', value: '__all', icon: 'globe' }];
+    chatList().forEach(function (c) { items.push({ label: '仅 ' + (c.nick || c.name || 'TA') + ' 可见', value: c.id, icon: 'personAdd' }); });
+    const v = await actionSheet(items);
+    if (!v) return;
+    S.ui.postVis = (v === '__all') ? null : v;
+    renderFeed();
+  };
   if ($('#igAvaPlus')) $('#igAvaPlus').onclick = function () { S.ui.profileWho = 'me'; const f = $('#fileAvatar'); if (f) f.click(); };
   if ($('#igAdd')) $('#igAdd').onclick = function () { toast('这是你自己的主页'); };
   if ($('#igFace')) $('#igFace').onclick = async function () {
@@ -7356,7 +7382,20 @@ function renderFeed() {
     await saveFeed(); renderFeed(); toast('已新建精选');
   };
   $$('#feedBody [data-hl]').forEach(function (el) {
-    el.onclick = function () { renderFavs(); openPage('pageFavs'); };
+    el.onclick = async function () {
+      const i = Number(el.dataset.hl);
+      const h = (S.feed.hls || [])[i];
+      if (!h) return;
+      const v = await actionSheet([
+        { label: '打开精选「' + h.name + '」', value: 'open', icon: 'star' },
+        { label: '删除精选', value: 'del', icon: 'close' }
+      ]);
+      if (v === 'open') { renderFavs(); openPage('pageFavs'); }
+      else if (v === 'del') {
+        S.feed.hls.splice(i, 1);
+        await saveFeed(); renderFeed(); toast('精选「' + h.name + '」已删除');
+      }
+    };
   });
   $$('#feedBody [data-user]').forEach(function (el) {
     el.onclick = function () { openUserPage(el.dataset.user); };
@@ -7467,7 +7506,8 @@ function renderPostPage(pid) {
   '</div>' +
   '<div class="xp-tx">' + esc(p.text || '') + '</div>' +
   (p.img && ASSET_URLS.get(p.img) ? '<img class="xp-img" src="' + ASSET_URLS.get(p.img) + '" alt="">' : '') +
-  '<div class="xp-meta">' + hhmm(p.ts) + ' · ' + xDate(p.ts) + ' · ' + fmtViews(n.view) + ' 次查看</div>' +
+  '<div class="xp-meta">' + hhmm(p.ts) + ' · ' + xDate(p.ts) + ' · ' + fmtViews(n.view) + ' 次查看' +
+    (postVisOf(p) ? ' · <span style="color:#8a8f98">' + esc(postVisOf(p)) + '</span>' : '') + '</div>' +
   '<div class="xp-bar">' +
     '<button data-x="cmt">' + svg('chat') + n.cmt + '</button>' +
     '<button data-x="rt" class="' + (rtOn(p) ? 'on' : '') + '">' + svg('repeat') + n.rt + '</button>' +
@@ -8009,7 +8049,8 @@ async function publishPost() {
   if (!text.trim() && !img) return toast('写一句话或选张照片再发');
   ta.value = '';
   S.ui.postImg = null;
-  const post = { id: uid(), side: 'me', text: text, img: img, ts: Date.now(), likes: ['ta'], favs: [], rts: [], comments: [] };
+  const post = { id: uid(), side: 'me', text: text, img: img, ts: Date.now(), likes: ['ta'], favs: [], rts: [], comments: [], vis: S.ui.postVis || null };
+  S.ui.postVis = null;
   S.feed.posts.push(post);
   pushNotif({ kind: 'like', pid: post.id });
   const cfg = feedCfg();
