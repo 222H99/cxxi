@@ -2555,7 +2555,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v97';
+const APP_VER = 'v98';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7376,10 +7376,16 @@ function postAuthor(p) {
 }
 function fmtViews(n) { return n >= 10000 ? (Math.round(n / 1000) / 10) + '万' : String(n); }
 function hashN(seed, min, max) { return min + (igHash(String(seed)) % (max - min + 1)); }
+/* 评论总数：顶层 + 所有层级的楼中楼都要数，跟页面里画出来的行数一致 */
+function countCmtsAll(list) {
+  let n = 0;
+  (list || []).forEach(function (c) { n += 1 + countCmtsAll(c.replies); });
+  return n;
+}
 function postNums(p) {
   const likes = (p.likes || []).length;
   return {
-    cmt: (p.comments || []).reduce(function (a, c) { return a + 1 + ((c.replies || []).length); }, 0),
+    cmt: countCmtsAll(p.comments),
     rt: hashN(p.id + 'r', 0, 40) + (p.rts || []).length,
     like: likes + hashN(p.id + 'l', 3, 900),
     fav: hashN(p.id + 'f', 0, 20) + (p.favs || []).length,
