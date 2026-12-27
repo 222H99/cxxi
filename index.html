@@ -3461,7 +3461,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v117';
+const APP_VER = 'v118';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11002,7 +11002,12 @@ async function neSearch(q) {
 /* ---------- QQ 音乐（连自建服务） ---------- */
 function qqCfg() {
   const m = musicS();
-  return { api: String(m.qqApi || QQ_DEFAULT_API || '').replace(/\/+$/, ''), cookie: String(m.qqCookie || ''), uin: String(m.qqUin || ''), isDefault: !m.qqApi && !!QQ_DEFAULT_API };
+  const ck = String(m.qqCookie || '');
+  return { api: String(m.qqApi || QQ_DEFAULT_API || '').replace(/\/+$/, ''), cookie: ck, uin: String(m.qqUin || qqUinFromCookie(ck) || ''), isDefault: !m.qqApi && !!QQ_DEFAULT_API };
+}
+function qqUinFromCookie(ck) {
+  const m = String(ck || '').match(/(?:^|[;\s])(?:uin|p_uin|lskey_uin)=o?(\d{4,})/);
+  return m ? m[1] : '';
 }
 function qqHas() { return !!qqCfg().api; }
 async function qqReq(path, ms) {
@@ -11131,7 +11136,7 @@ async function qqQrPoll() {
     qqQrStop();
     const m = musicS();
     if (d.cookie) m.qqCookie = d.cookie;
-    m.qqUin = String(d.uin || m.qqUin || '');
+    m.qqUin = String(d.uin || qqUinFromCookie(d.cookie) || m.qqUin || '');
     m.qqNick = String(d.nick || m.qqNick || '');
     m.qqAvatar = m.qqUin ? ('https://q1.qlogo.cn/g?b=qq&nk=' + m.qqUin + '&s=100') : '';
     musicSave();
