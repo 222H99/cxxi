@@ -3481,7 +3481,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v191';
+const APP_VER = 'v192';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3683,6 +3683,7 @@ const DEFAULT_SETTINGS = {
   patRate: 5, joinRate: 5, joinCount: 2,
   stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5,   surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
   chatRad: 6, chatFont: 16, avaSize: 40, bubbleShape: 'round', bubbleCss: '', chatCss: '', uiCss: '', beautyPresets: [],
+  fontAsset: null, fontName: '',
   myPats: ['拍了拍{ta}'],
   notify: true, sysNotify: false, autoStatus: true, dayAuto: true, dayFastMin: 5, daySlowMin: 20,
   groupNames: { personal: '个人', group: '群聊' }, groupDel: {},
@@ -7153,6 +7154,66 @@ function applyBeautyCss() {
   let ui = document.getElementById('userUiCss');
   if (!ui) { ui = document.createElement('style'); ui.id = 'userUiCss'; document.head.appendChild(ui); }
   ui.textContent = cleanGlobalCss(S.settings.uiCss || '');
+  applyFontFace();
+}
+/* ---------- 自定义字体（美化页「字体」一栏，本地文件存 IndexedDB） ---------- */
+function fontMimeOf(name) {
+  const n = String(name || '').toLowerCase();
+  if (/\.woff2$/.test(n)) return 'font/woff2';
+  if (/\.woff$/.test(n)) return 'font/woff';
+  if (/\.otf$/.test(n)) return 'font/otf';
+  return 'font/ttf';
+}
+let _fontUrl = '';
+async function applyFontFace() {
+  let st = document.getElementById('userFontFace');
+  let ap = document.getElementById('userFontApply');
+  if (!st) { st = document.createElement('style'); st.id = 'userFontFace'; document.head.appendChild(st); }
+  if (!ap) { ap = document.createElement('style'); ap.id = 'userFontApply'; document.head.appendChild(ap); }
+  const id = S.settings.fontAsset;
+  if (!id) { st.textContent = ''; ap.textContent = ''; return; }
+  let u = '';
+  try { u = (await assetUrl(id)) || ''; } catch (e) { u = ''; }
+  if (!u) { st.textContent = ''; ap.textContent = ''; return; }
+  _fontUrl = u;
+  st.textContent = "@font-face{font-family:'cxxiUF';src:url('" + u + "');font-style:normal;font-display:swap}";
+  ap.textContent = "body,body *,button,input,textarea,select{font-family:'cxxiUF',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif !important;font-synthesis:none !important;letter-spacing:0 !important}";
+}
+function importFontFile() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2,application/font-woff';
+  inp.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0';
+  document.body.appendChild(inp);
+  inp.onchange = async function () {
+    const f = inp.files && inp.files[0];
+    inp.remove();
+    if (!f) return;
+    if (f.size > 20 * 1024 * 1024) return toast('字体超过 20MB，换个小一点的');
+    toast('正在保存字体…');
+    try {
+      const blob = new Blob([f], { type: fontMimeOf(f.name) || f.type || 'font/ttf' });
+      const id = await saveAsset(blob);
+      const old = S.settings.fontAsset;
+      S.settings.fontAsset = id; S.settings.fontName = f.name || '自定义字体';
+      await persistSettings();
+      if (old && old !== id) { const ou = ASSET_URLS.get(old); if (ou && ou.indexOf('blob:') === 0) { try { URL.revokeObjectURL(ou); } catch (e) { } } ASSET_URLS.delete(old); try { await dbDel('assets', old); } catch (e) { } }
+      applyFontFace();
+      renderBeautyPage();
+      toast('字体已应用');
+    } catch (e) {
+      toast('字体存不下，可能是空间满了');
+    }
+  };
+  inp.click();
+}
+async function clearFontFile() {
+  const old = S.settings.fontAsset;
+  S.settings.fontAsset = null; S.settings.fontName = '';
+  await persistSettings();
+  if (old) { const ou = ASSET_URLS.get(old); if (ou && ou.indexOf('blob:') === 0) { try { URL.revokeObjectURL(ou); } catch (e) { } } ASSET_URLS.delete(old); try { await dbDel('assets', old); } catch (e) { } }
+  applyFontFace(); renderBeautyPage();
+  toast('已恢复系统字体');
 }
 /* 界面美化是整站生效的，只挡掉会跑脚本/@import 的写法，其余原样放行 */
 function cleanGlobalCss(raw) {
@@ -7232,6 +7293,14 @@ function renderBeautyPage() {
     '<div class="sec" style="margin-top:8px;padding:12px">' +
     ta('uiCssIn', s.uiCss, phUi) + row('ui') +
     '<div class="note">整站生效：会话列表、发现页、我页、顶底栏都在这改；写 <b>:root{--accent:#xxx}</b> 换主题色。能导入文件。</div></div>' +
+    '<div class="sec-title">字体</div>' +
+    '<div class="sec" style="margin-top:8px;padding:12px">' +
+    '<div class="note" id="fontNow" style="margin:0 0 10px">' + (s.fontAsset ? ('当前：<b>' + esc(s.fontName || '自定义字体') + '</b>') : '当前：系统默认字体') + '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn ghost" id="fontPick" style="flex:1">导入字体文件</button>' +
+    '<button class="btn ghost" id="fontClear" style="flex:0 0 96px">恢复默认</button>' +
+    '</div>' +
+    '<div class="note">支持 <b>.ttf / .otf / .woff / .woff2</b>，文件存在本机、整站生效，换手机不影响原来的聊天数据。只调字号或局部换字体，还在上面「全局」里写 CSS。</div></div>' +
     '<div class="sec-title">外观串 · 颜色与尺寸</div>' +
     '<div class="sec" style="margin-top:8px;padding:12px">' +
     '<textarea id="beautyStr" spellcheck="false" placeholder="主题色 / 两种气泡色 / 页面底色 / 圆角 / 字号 打包成一段" style="width:100%;min-height:76px;border:0;outline:none;resize:vertical;background:transparent;font-size:12.5px;line-height:1.5;font-family:ui-monospace,Menlo,monospace;color:var(--text)"></textarea>' +
@@ -7261,6 +7330,9 @@ function renderBeautyPage() {
   bind3('bub', 'bubCssIn', 'bubbleCss', function () { renderChatAll(true); });
   bind3('chat', 'chatCssIn', 'chatCss', function () { renderChatAll(true); });
   bind3('ui', 'uiCssIn', 'uiCss', function () { applySkin(); });
+  const fp = $('#fontPick'), fc = $('#fontClear');
+  if (fp) fp.onclick = importFontFile;
+  if (fc) fc.onclick = clearFontFile;
 
   $('#beautyExport').onclick = () => {
     const d = String($('#bubCssIn').value || '').trim();
