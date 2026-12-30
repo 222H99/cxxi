@@ -1152,7 +1152,6 @@ html,body,.app,.app *{-webkit-user-select:none !important;user-select:none !impo
 .xp-input.show{display:block}
 .xp-me{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;box-shadow:0 0 0 2px #fff}
 .xp-me img{width:100%;height:100%;object-fit:cover}
-.xp-input input[readonly]{cursor:pointer}
 .xp-input input{flex:1;min-width:0;height:36px;border:0;outline:none;background:rgba(0,0,0,.05);border-radius:999px;padding:0 14px;font-size:14px;color:#0F1419}
 .xp-input button{height:32px;padding:0 15px;border-radius:999px;background:#0F1419;color:#fff;font-size:12.5px;font-weight:600}
 /* 选择模式 */
@@ -3537,7 +3536,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v215';
+const APP_VER = 'v216';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9513,33 +9512,38 @@ function setCmtTarget(pid, cid) {
   S.ui.cmtTarget = cid ? { pid: pid, cid: cid } : null;
   S.ui.cmtAt = cid ? Date.now() : 0;
   const box = $('#xpInput'), inp = $('#xpText');
+  /* 进来先清一次抬升：上一次的 --kb-h 残留会把回复栏顶到半空、下面留一大片白 */
   try {
     document.documentElement.style.setProperty('--kb-h', '0px');
-    document.documentElement.style.setProperty('--xp-lift', '0px');
     document.body.classList.remove('kb-on');
-    if (box) { box.style.bottom = ''; box.style.paddingBottom = ''; box.classList.add('show'); }
+    if (box) { box.style.bottom = ''; box.style.paddingBottom = ''; }
   } catch (e) { }
-  if (inp) { inp.readOnly = true; inp.placeholder = c ? ('回复 ' + cmtNameOf(c.side) + '…') : '发布你的回复'; }
-  /* 直接弹小窗写，键盘在弹窗里弹，底部条不再参与抬升 */
-  postComposer(cid || null);
+  if (box) box.classList.add('show');
+  if (inp) {
+    inp.placeholder = c ? ('回复 ' + cmtNameOf(c.side) + '…') : '发布你的回复';
+    try { inp.focus({ preventScroll: true }); } catch (e) { try { inp.focus(); } catch (e2) { } }
+    setTimeout(function () { try { if (document.activeElement !== inp) inp.focus({ preventScroll: true }); } catch (e) { } }, 60);
+  }
 }
 $('#xpText') && ($('#xpText').placeholder = '发布你的回复');
-/* 底部条本来就是个「写」的入口：点它弹小窗写新评论，输入框只当占位条用 */
+/* 直接点底部输入框 = 发新评论；只有点某条评论的「回复」才是回信 */
 (function () {
   const inp = $('#xpText');
   if (!inp) return;
-  inp.readOnly = true;
-  const open = function (e) {
-    if (e) { e.preventDefault(); }
-    try { inp.blur(); } catch (err) { }
+  const backToNew = function () {
+    if (!S.ui.cmtTarget) return;
     S.ui.cmtTarget = null;
     S.ui.cmtAt = 0;
     inp.placeholder = '发布你的回复';
-    postComposer(null);
   };
-  inp.addEventListener('pointerdown', open, true);
-  inp.addEventListener('click', function (e) { e.preventDefault(); }, true);
-  inp.addEventListener('focus', function () { try { inp.blur(); } catch (e) { } }, true);
+  inp.addEventListener('pointerdown', function () {
+    if (S.ui.cmtAt && Date.now() - S.ui.cmtAt < 500) return;   /* 刚点回复进来的，别清 */
+    backToNew();
+  }, true);
+  inp.addEventListener('focus', function () {
+    if (S.ui.cmtAt && Date.now() - S.ui.cmtAt < 500) return;
+    backToNew();
+  });
 })();
 /* 整站不跟着键盘滑动：iOS 聚焦回复框时会把整个页面顶上去，这里拉回原位 */
 (function () {
@@ -9889,13 +9893,15 @@ function renderPostPage(pid) {
     await saveFeed(); renderPostPage(pid); renderFeed(); toast('已删除');
   });
 }
-/* 评论 / 楼中楼回复：真正写数据的地方（字从弹窗拿过来，这里只管存） */
-async function postCommentSend(text, cid) {
-  const t = String(text == null ? '' : text).trim();
+async function sendPostComment() {
+  const inp = $('#xpText');
+  if (!inp) return;
+  const t = (inp.value || '').trim();
   if (!t) return toast('写一句再发');
   const p = postById(S.ui.postId);
   if (!p) return;
-  const tgt = cid || null;
+  inp.value = '';
+  const tgt = S.ui.cmtTarget && S.ui.cmtTarget.pid === p.id ? S.ui.cmtTarget.cid : null;
   const target = tgt ? findCmt(p.comments, tgt) : null;
   const mine = { id: uid(), side: 'me', by: S.chatId || null, text: t, ts: Date.now() };
   if (target) {
@@ -9903,30 +9909,27 @@ async function postCommentSend(text, cid) {
     mine.to = { id: tgt, name: twho ? (twho.nick || twho.name || cmtNameOf(target.side)) : cmtNameOf(target.side), side: target.side };
   }
   pushCmtReply(p, target ? tgt : null, mine);
-  /* 发完：回信模式退掉、占位复原、所有抬升清零。打字都在弹窗里，弹窗一收页面就回原位 */
   S.ui.cmtTarget = null;
-  S.ui.cmtAt = 0;
-  const inp = $('#xpText');
-  if (inp) { inp.value = ''; inp.readOnly = true; inp.placeholder = '发布你的回复'; }
-  document.documentElement.style.setProperty('--xp-lift', '0px');
-  document.documentElement.style.setProperty('--kb-h', '0px');
-  document.documentElement.style.setProperty('--kb-lift', '0px');
-  document.body.classList.remove('kb-on');
+  if (inp) inp.placeholder = '发布你的回复';
   await saveFeed();
   renderPostPage(S.ui.postId); renderFeed();
+  /* 发完回到「写信」状态：把输入条先摘掉——元素从布局里消失会强制浏览器真的失焦，
+     iOS 这时一定收键盘；等键盘收完再原地放回底部，位置永远是原位，不会悬在半空 */
+  xpBarReset();
   const cfg = feedCfg();
   const pid = S.ui.postId;
   if (!chatList().some(function (c) { return taTextPool(c.id).length; })) return;
   if (cfg.cmtRate <= 0) return;
   const span = Math.max(1, cfg.cmtSlowSec - cfg.cmtFastSec);
   const wait = (cfg.cmtFastSec + Math.random() * span) * 1000;
-  const _pv = (postById(pid) || {}).vis;
+  const _pv = (postById(pid) || {}).vis;   /* 仅某人可见的帖子，只让他回 */
   /* 谁能回我：TA 的帖子只有帖子作者能回；我的帖子谁被我回了就谁来回，公开帖才随机一个人 */
   const posterBy = p.side === 'ta' ? (p.by || null) : null;
   const cands = [];
   if (_pv) cands.push(_pv);
   else if (posterBy) cands.push(posterBy);
   else {
+    /* 公开帖：被我回的这个人一定来，其他人各自按「回我的评论」概率也来 */
     if (target && target.side !== 'me' && target.by) cands.push(target.by);
     chatList().forEach(function (c) {
       if (!c.id || c.mute || cands.indexOf(c.id) >= 0) return;
@@ -9940,23 +9943,34 @@ async function postCommentSend(text, cid) {
   });
   await saveFeed();
 }
-/* 弹小窗写：点底部「发布你的回复」条 = 写新评论；点某条评论的「回复」= 回给 TA */
-function postComposer(cid) {
-  const p = postById(S.ui.postId);
-  if (!p) return;
-  const c = cid ? findCmt(p.comments, cid) : null;
-  const nm = c ? cmtNameOf(c.side) : '';
-  popOpen({
-    key: 'pc:' + p.id + ':' + (cid || 'new'),
-    who: c ? ('回复 ' + nm) : '写条评论',
-    ph: c ? ('回复 @' + nm + '…') : '说点什么…',
-    btn: '发布',
-    onSend: function (text) { return postCommentSend(text, cid || null); }
-  });
-}
-/* 老入口保留：按当前模式弹窗 */
-function sendPostComment() {
-  postComposer((S.ui.cmtTarget && S.ui.cmtTarget.pid === S.ui.postId) ? S.ui.cmtTarget.cid : null);
+/* 发完复位：摘掉输入条 → 键盘真收掉 → 原地放回底部（摘掉比 blur 可靠，blur 在 iOS 常常收不掉键盘） */
+function xpBarReset() {
+  const box = $('#xpInput'), inp = $('#xpText');
+  S.ui.cmtTarget = null;
+  S.ui.cmtAt = 0;
+  document.documentElement.style.setProperty('--xp-lift', '0px');
+  document.documentElement.style.setProperty('--kb-h', '0px');
+  document.documentElement.style.setProperty('--kb-lift', '0px');
+  document.body.classList.remove('kb-on');
+  if (inp) { inp.value = ''; inp.placeholder = '发布你的回复'; }
+  if (!box) return;
+  try { box.style.display = 'none'; } catch (e) { }
+  try { if (inp) inp.blur(); } catch (e) { }
+  const back = function () {
+    try {
+      box.style.display = '';
+      box.classList.add('show');
+      box.style.bottom = '';
+      document.documentElement.style.setProperty('--xp-lift', '0px');
+      document.documentElement.style.setProperty('--kb-h', '0px');
+      document.body.classList.remove('kb-on');
+      lockWinScroll();
+      const ae = document.activeElement;
+      if (ae && ae.tagName === 'INPUT') { try { ae.blur(); } catch (e2) { } }
+    } catch (e) { }
+  };
+  setTimeout(back, 300);
+  setTimeout(back, 620);
 }
 /* ---------- 别人的主页（联系人主页） ---------- */
 /* 点头像 / 名字进对方主页：整站统一走这一处，别让「点卡片进帖子」抢先 */
