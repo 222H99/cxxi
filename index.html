@@ -9534,6 +9534,23 @@ function countTaCmts(list) {
   (list || []).forEach(function (c) { if (c.side === 'ta') n++; n += countTaCmts(c.replies); });
   return n;
 }
+/* 只滚动帖子正文这一个容器，绝不让 scrollIntoView 把整页（含顶栏）一起顶上去：
+   键盘弹起时浏览器会为了露出焦点元素去滚 layout 视口，越靠下的评论滚得越多 */
+function xpScrollRow(cid) {
+  const box = document.getElementById('postBody');
+  const row = cid ? document.querySelector('#postBody [data-cid="' + cid + '"]') : null;
+  if (box && row) {
+    try {
+      const rb = row.getBoundingClientRect(), bb = box.getBoundingClientRect();
+      const want = box.scrollTop + (rb.top - bb.top) - Math.round(bb.height * 0.28);
+      const max = Math.max(0, box.scrollHeight - box.clientHeight);
+      box.scrollTop = Math.max(0, Math.min(Math.round(want), max));
+    } catch (e) { }
+  }
+  try { lockWinScroll(); } catch (e) { }
+  setTimeout(function () { try { lockWinScroll(); } catch (e) { } }, 160);
+  setTimeout(function () { try { lockWinScroll(); } catch (e) { } }, 420);
+}
 function setCmtTarget(pid, cid) {
   try { const md = document.getElementById('modal'); if (md) md.classList.remove('open'); } catch (e) { }
   try { const mc = document.getElementById('miniChat'); if (mc) mc.style.display = 'none'; } catch (e) { }
@@ -9659,6 +9676,13 @@ function lockWinScroll() {
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
     if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
     if (document.body.scrollTop) document.body.scrollTop = 0;
+    /* scrollIntoView / 键盘都可能把 overflow:hidden 的容器也滚掉一点：
+       .app 一被滚，整个页面（含顶栏）就整体上移，这里一并复位 */
+    ['#app', '.app', '.phone'].forEach(function (sel) {
+      const el = document.querySelector(sel);
+      if (el && el.scrollTop) el.scrollTop = 0;
+      if (el && el.scrollLeft) el.scrollLeft = 0;
+    });
   } catch (e) { }
 }
 function measureKb() {
@@ -9863,7 +9887,10 @@ function bindPostKb() {
     alignTo(Math.round(visBottom - (window.scrollY || 0)));       /* 键盘开着：贴键盘上沿 */
     if (quiet !== true) {
       setTimeout(function () {
-        try { const b = document.getElementById('postBody'); if (b) b.scrollTop = b.scrollHeight; } catch (e) { }
+        try {
+          if (S.ui && S.ui.cmtTarget) return;   /* 正在回复某条：别把列表拽到底，保持那条看得见 */
+          const b = document.getElementById('postBody'); if (b) b.scrollTop = b.scrollHeight;
+        } catch (e) { }
       }, 80);
     }
   };
@@ -10034,10 +10061,7 @@ function renderPostPage(pid) {
     el.onclick = function (e) {
       e.stopPropagation();
       setCmtTarget(pid, el.dataset.cr);
-      setTimeout(function () {
-        const row = document.querySelector('#postBody [data-cid="' + el.dataset.cr + '"]');
-        if (row) row.scrollIntoView({ block: 'center' });
-      }, 40);
+      setTimeout(function () { try { xpScrollRow(el.dataset.cr); } catch (e) { } }, 40);
     };
   });
   bindLongPress($('#postBody'), '.xp-c', async function (el) {
