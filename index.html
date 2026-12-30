@@ -3568,7 +3568,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v227';
+const APP_VER = 'v228';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10046,8 +10046,31 @@ function xpBarReset() {
   document.body.classList.remove('kb-on');
   if (inp) { inp.value = ''; inp.placeholder = '发布你的回复'; }
   if (!box) return;
-  try { box.style.display = 'none'; } catch (e) { }
+  /* 关键顺序：先在「还看得见」的时候失焦，iOS 这一步才会真的把键盘收起来；
+     以前的顺序是先 display:none 再 blur，元素已经不可见时 blur 不生效，键盘就赖着不收 */
   try { if (inp) inp.blur(); } catch (e) { }
+  /* iOS WKWebView 里单靠 blur() 经常按不掉键盘：临时只读 + 把焦点扔给一个不可输入的占位 div，
+     两道一起做，键盘才会真的收起（用户反馈的「发完框不回原位」就是键盘赖着不收） */
+  try { if (inp) inp.setAttribute('readonly', 'readonly'); } catch (e) { }
+  setTimeout(function () { try { if (inp) inp.removeAttribute('readonly'); } catch (e) { } }, 420);
+  let sink = null;
+  try {
+    sink = document.createElement('div');
+    sink.tabIndex = -1;
+    sink.setAttribute('aria-hidden', 'true');
+    sink.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(sink);
+    sink.focus();
+    setTimeout(function () { try { sink.remove(); } catch (e) { } }, 900);
+  } catch (e) { }
+  setTimeout(function () { try { box.style.display = 'none'; } catch (e) { } }, 80);
+  const kbOpen = function () {
+    try {
+      const vv = window.visualViewport;
+      if (!vv) return false;
+      return (window.innerHeight - vv.height - (vv.offsetTop || 0)) > 80;
+    } catch (e) { return false; }
+  };
   const back = function () {
     try {
       box.style.display = '';
@@ -10057,15 +10080,22 @@ function xpBarReset() {
       document.documentElement.style.setProperty('--kb-h', '0px');
       document.body.classList.remove('kb-on');
       lockWinScroll();
-      /* iOS 弹键盘时常把整页顶上去，复位时连页面位移一起归零，否则栏会停在半空 */
       try { window.scrollTo(0, 0); } catch (e3) { }
       const ae = document.activeElement;
       if (ae && ae.tagName === 'INPUT') { try { ae.blur(); } catch (e2) { } }
+      /* 放回来后如果焦点又被塞回回复框，再抹一次，否则键盘会跟着又弹起来 */
+      setTimeout(function () { try { if (document.activeElement === inp && !kbOpen()) inp.blur(); } catch (e4) { } }, 120);
     } catch (e) { }
   };
-  setTimeout(function () { back(); try { fitApp(); } catch (e) { } }, 300);
-  setTimeout(function () { back(); try { fitApp(); } catch (e) { } }, 620);
-  setTimeout(function () { try { fitApp(); } catch (e) { } }, 1000);
+  /* 等键盘真的收掉再把回复条放回底部；最多等 1.3 秒，等不到也放回去，绝不让条消失 */
+  const waitClose = function (n) {
+    if (!kbOpen() || n <= 0) { back(); try { fitApp(); } catch (e) { } return; }
+    try { if (inp) inp.blur(); } catch (e) { }
+    setTimeout(function () { waitClose(n - 1); }, 160);
+  };
+  setTimeout(function () { waitClose(8); }, 260);
+  setTimeout(function () { if (kbOpen()) { try { if (inp) inp.blur(); } catch (e) { } } try { fitApp(); } catch (e) { } }, 1100);
+  setTimeout(function () { try { fitApp(); } catch (e) { } }, 1600);
 }
 /* ---------- 别人的主页（联系人主页） ---------- */
 /* 点头像 / 名字进对方主页：整站统一走这一处，别让「点卡片进帖子」抢先 */
