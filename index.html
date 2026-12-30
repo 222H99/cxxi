@@ -1134,7 +1134,7 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .xp-empty{padding:22px 16px;font-size:13px;color:#9AA0A8;text-align:center}
 /* 回复栏改成「页面里的一行」跟着页面排版走：容器被键盘压缩它自己就贴着键盘，
    不再靠 --kb-h 绝对定位去算，iOS 上就不会被抬两次悬在半空 */
-.xp-input{position:relative;flex:0 0 auto;margin:0 0 var(--kb-h,0px) 0;padding:0;
+.xp-input{position:relative;flex:0 0 auto;margin:0 0 var(--xp-lift,0px) 0;padding:0;
   background:transparent;
   z-index:96}
 .xp-inbar{display:flex;align-items:center;gap:8px;padding:9px 12px 9px;
@@ -3499,7 +3499,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v209';
+const APP_VER = 'v210';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9602,21 +9602,28 @@ function bindPostKb() {
   const vv = window.visualViewport;
   if (!vv || vv.__xpBound) return;
   vv.__xpBound = true;
+  /* 抬升量不是「猜键盘多高」，而是「量回复栏现在被键盘盖了多少」，再自己补这个差：
+     容器被键盘压缩时差就是 0（不用抬），容器不缩时差就是键盘高度（抬上去），
+     完全自校正，iOS / 安卓 / 微信 WebView 都不会再一高一低 */
+  let lift = 0;
   const apply = function (quiet) {
     const el = document.getElementById('xpInput');
     if (!el) return;
     lockWinScroll();
-    let kb = measureKb();
     const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
-    /* 输入框没焦点就绝不可能真有键盘：一律按收起处理，别信残留测量值 */
-    if (!focused) kb = 0;
-    /* 量出来的高度离谱（比屏幕还高、或几乎占满）当噪声丢掉 */
-    if (kb > window.innerHeight * 0.72) kb = 0;
-    /* 输入框有焦点但键盘确实收起来了（kb=0）就当没抬升，否则回复栏会悬在半空 */
-    const up = kb > 40;
-    document.body.classList.toggle('kb-on', up);
-    document.documentElement.style.setProperty('--kb-h', (up ? kb : 0) + 'px');
-    if (up && quiet !== true) {
+    document.body.classList.toggle('kb-on', focused);
+    if (!focused) {
+      if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
+      document.documentElement.style.setProperty('--kb-h', '0px');
+      return;
+    }
+    const visBottom = (vv.offsetTop || 0) + vv.height;
+    const over = Math.round(el.getBoundingClientRect().bottom - visBottom);
+    if (Math.abs(over) > 1) {
+      lift = Math.max(0, Math.min(Math.round(window.innerHeight * 0.8), lift + over));
+      document.documentElement.style.setProperty('--xp-lift', lift + 'px');
+    }
+    if (quiet !== true) {
       setTimeout(function () {
         try { const b = document.getElementById('postBody'); if (b) b.scrollTop = b.scrollHeight; } catch (e) { }
       }, 80);
@@ -9841,6 +9848,7 @@ async function sendPostComment() {
   const _box = $('#xpInput');
   if (_box) _box.classList.remove('show');
   document.documentElement.style.setProperty('--kb-h', '0px');
+  document.documentElement.style.setProperty('--xp-lift', '0px');
   document.body.classList.remove('kb-on');
   /* 滚到最新那条，让人看见自己刚回的内容 */
   setTimeout(function () {
