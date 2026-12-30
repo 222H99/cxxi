@@ -1165,20 +1165,23 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 #pageUser input,#pageUser textarea,#pageFeed input,#pageFeed textarea{
   -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .xp-empty{padding:22px 16px;font-size:13px;color:#9AA0A8;text-align:center}
-.xp-input{position:absolute;left:0;right:0;bottom:var(--kb-h,0px);padding:0;
+/* 回复栏改成「页面里的一行」跟着页面排版走：容器被键盘压缩它自己就贴着键盘，
+   不再靠 --kb-h 绝对定位去算，iOS 上就不会被抬两次悬在半空 */
+.xp-input{position:relative;flex:0 0 auto;margin:0 0 var(--kb-h,0px) 0;padding:0;
   background:transparent;
-  z-index:96;transform:translateY(120%);transition:transform .2s ease}
+  z-index:96}
 .xp-inbar{display:flex;align-items:center;gap:8px;padding:9px 12px 9px;
   background:transparent;backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
   border-top:.5px solid rgba(0,0,0,.06)}
 body.kb-on .xp-inbar{padding-bottom:8px}
 #pagePost.show ~ #xpInput,#pagePost.show .xp-input{transform:none}
-/* 帖子页：给输入条留出底部空间，内容区在输入条上方结束，页面背景仍铺满（不会露出别的页） */
-#pagePost{padding-bottom:calc(var(--kb-h, 0px) + 58px)}
-
-#pagePost .page-body{padding-bottom:16px}
-.xp-input.show{transform:none}
-body:not(.kb-on) .xp-input{bottom:0 !important}
+/* 兜底：整站禁选，只放行输入框（皮肤/美化 CSS 再怎么写也压不住 !important） */
+html,body,.app,.app *{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important}
+.app input,.app textarea,.app [contenteditable="true"]{-webkit-user-select:text !important;user-select:text !important;-webkit-touch-callout:default !important}
+/* 帖子页：输入条是自己的一行，正文区在它上面结束 */
+#pagePost{padding-bottom:0}
+#pagePost .page-body{padding-bottom:14px}
+.xp-input.show{display:block}
 .xp-me{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;box-shadow:0 0 0 2px #fff}
 .xp-me img{width:100%;height:100%;object-fit:cover}
 .xp-input input{flex:1;min-width:0;height:36px;border:0;outline:none;background:rgba(0,0,0,.05);border-radius:999px;padding:0 14px;font-size:14px;color:#0F1419}
@@ -3550,7 +3553,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v207';
+const APP_VER = 'v208';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -5996,7 +5999,7 @@ function bindLongPress(container, selector, cb) {
 /* 手机 WebView 长按会先弹系统「复制 / 查询 / 翻译」，把站内长按菜单顶掉；
    帖子、评论、动态这几片统一拦掉（输入框里除外，否则没法选字编辑） */
 (function () {
-  const ZONE = '#pagePost .page-body, #pageUser .page-body, #pageFeed .page-body, .xp-feed, .xp-c, .xp-rep, .xp-replybar';
+  const ZONE = '.app';
   const inEdit = function (t) {
     return !!(t && t.closest && t.closest('input, textarea, [contenteditable="true"]'));
   };
@@ -9890,6 +9893,15 @@ $('#xpText') && ($('#xpText').placeholder = '发布你的回复');
   });
 })();
 /* 键盘遮挡高度：两套算法取小的那个，既不会把回复栏顶到半空，也不会钻到键盘下 */
+/* iOS 键盘弹起会把整个 webview 往上顶（layout 视口滚动），页面跟着上移就会
+   「栏在上面、下面一大片空」；这里把窗口滚动按回 0，页面始终贴住容器 */
+function lockWinScroll() {
+  try {
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+    if (document.body.scrollTop) document.body.scrollTop = 0;
+  } catch (e) { }
+}
 function measureKb() {
   const vv = window.visualViewport;
   if (!vv) return 0;
@@ -9969,7 +9981,9 @@ function openPostPage(pid) {
   renderPostPage(pid);
   openPage('pagePost');
   bindPostKb();
-  setTimeout(function () { const i = $('#xpInput'); if (i) i.classList.add('show'); }, 30);
+  setTimeout(function () { const i = $('#xpInput'); if (i) i.classList.add('show'); lockWinScroll(); }, 30);
+  setTimeout(lockWinScroll, 200);
+  setTimeout(lockWinScroll, 420);
 }
 /* iOS 键盘弹起时 fixed 的输入条不会自己抬起来，用 visualViewport 顶上去 */
 function bindPostKb() {
@@ -9979,6 +9993,7 @@ function bindPostKb() {
   const apply = function (quiet) {
     const el = document.getElementById('xpInput');
     if (!el) return;
+    lockWinScroll();
     let kb = measureKb();
     const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
     /* 输入框没焦点就绝不可能真有键盘：一律按收起处理，别信残留测量值 */
