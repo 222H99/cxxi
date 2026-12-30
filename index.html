@@ -514,9 +514,7 @@ body,html{-webkit-tap-highlight-color:transparent}
   transform:translateX(100%);transition:transform .28s cubic-bezier(.25,.9,.3,1),visibility .28s;will-change:transform;
   pointer-events:none;visibility:hidden;
 }
-.page.show{transform:none;pointer-events:auto;visibility:visible;will-change:auto}
-/* 注意：上面把 will-change 在显示态关掉，是因为 will-change:transform 会让 .page 变成
-   fixed 子元素的包含块，回复条就不能真正钉在视口底边了 */
+.page.show{transform:none;pointer-events:auto;visibility:visible}
 .page .nav{background:var(--nav-bg);border-bottom:.5px solid var(--line)}
 .page-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 0 calc(18px + var(--safe-b));background:#F2F2F2}
 .page-foot{
@@ -1140,7 +1138,6 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
    不再靠 --kb-h 绝对定位去算，iOS 上就不会被抬两次悬在半空 */
 .xp-input{position:relative;flex:0 0 auto;margin:0;padding:0;
   transform:translateY(calc(-1 * var(--xp-shift, 0px)));
-  background:var(--bg);
   background:transparent;
   z-index:96}
 .xp-inbar{display:flex;align-items:center;gap:8px;padding:9px 12px 9px;
@@ -1154,12 +1151,6 @@ html,body,.app,.app *{-webkit-user-select:none !important;user-select:none !impo
 /* 帖子页：输入条是自己的一行，正文区在它上面结束 */
 #pagePost{padding-bottom:0}
 #pagePost .page-body{padding-bottom:14px}
-/* 手机端：回复条脱离页面排版，直接钉在可视区底边（位置只由 --xp-shift 定），
-   这样皮肤给页面/容器加的底部留白都不会再把它顶离底边或在它上面多出一条空白 */
-@media (max-width:619px){
-  .xp-input{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:96}
-  #pagePost .page-body{padding-bottom:80px}
-}
 .xp-input.show{display:block}
 .xp-me{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;box-shadow:0 0 0 2px #fff}
 .xp-me img{width:100%;height:100%;object-fit:cover}
@@ -3578,7 +3569,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v234';
+const APP_VER = 'v233';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9784,7 +9775,10 @@ function bindPostKb() {
     xpShift(v);
   };
   const appBottom = function () {
-    /* fixed 的回复条是相对视口的：底边基准就用 layout 视口高度 */
+    try {
+      const ph = document.querySelector('.phone');
+      if (ph) return Math.round(ph.getBoundingClientRect().bottom);
+    } catch (e) { }
     return Math.round(window.innerHeight);
   };
   const capH = function () {
@@ -9832,6 +9826,19 @@ function bindPostKb() {
     lockWinScroll();
     const r0 = el.getBoundingClientRect();
     if (el.offsetParent === null || r0.height < 20) { return; }   /* 条没露出来，不参与定位 */
+    /* 页面自己被加了底部内边距（皮肤常见做法）时，条按布局只能停在底部上方一截：
+       用位移硬压下去会在条上面留出一条空白，所以先把这层内边距清零，让它天然落到底边 */
+    try {
+      const pgEl = document.getElementById('pagePost');
+      if (pgEl && !pgEl.dataset.xpPadZero) {
+        const pgB = Math.round(pgEl.getBoundingClientRect().bottom);
+        const layoutB = Math.round(r0.bottom + curShift());
+        if (pgB - layoutB > 8) {
+          pgEl.dataset.xpPadZero = '1';
+          pgEl.style.setProperty('padding-bottom', '0px', 'important');
+        }
+      }
+    } catch (e) { }
     document.body.classList.add('kb-on');
     if (!openNow) { alignTo(appB); return; }                      /* 键盘没开：贴页面底部就好 */
     alignTo(Math.round(visBottom - (window.scrollY || 0)));       /* 键盘开着：贴键盘上沿 */
