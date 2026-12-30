@@ -502,43 +502,10 @@ body,html{-webkit-tap-highlight-color:transparent}
 .sheet-group{border-radius:0;overflow:hidden}
 .sheet-text{font-size:12px;color:#9a9a9a;text-align:center;padding:10px 26px 2px;line-height:1.5}
 
-/* ===== 聊天背景贴表情 ===== */
+/* ===== 聊天层叠：消息层压在壁纸之上 ===== */
 #vChat>.nav{position:relative;z-index:8}
 #vChat>#msgs{position:relative;z-index:2}
-.bgstk-layer{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.bgstk{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg));font-size:30px;line-height:1;padding:2px 3px;border:0;background:transparent;border-radius:10px;pointer-events:auto;user-select:none;-webkit-user-select:none;transition:transform .12s ease;filter:drop-shadow(0 2px 5px rgba(0,0,0,.25))}
-.bgstk:active{transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(.9)}
-.bgstk.ta{opacity:.92}
-.bgstk-pick{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:12px;white-space:nowrap;pointer-events:auto;z-index:4}
-.bgstk-pick b{font-size:14px}
-.bgstk-pick .rm{color:#FF9C95;font-weight:600;padding-left:2px}
-[data-skin="night"] .bgstk-pick{background:rgba(255,255,255,.16);color:#fff}
-.bgstk-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px 8px 12px;max-height:34vh;overflow-y:auto}
-.bgstk-grid button{height:40px;font-size:23px;line-height:1;background:transparent;border:0;border-radius:9px;padding:0}
-.bgstk-grid button:active{background:rgba(0,0,0,.07)}
-/* ===== 聊天背景：全屏贴表情编辑 ===== */
-.bgs-edit{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column}
-.bgs-edit[hidden]{display:none!important}
-.bgs-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:max(10px,env(safe-area-inset-top)) 10px 8px;background:linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,0));position:relative;z-index:2}
-.bgs-top .icon-btn{color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45));font-size:19px;line-height:1;width:40px;height:34px;display:flex;align-items:center;justify-content:center;background:transparent;border:0}
-.bgs-tt{font-size:16px;font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.45);letter-spacing:.5px}
-.bgs-mid{flex:1 1 auto;position:relative;min-height:0}
-.bgs-tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:11.5px;color:#fff;background:rgba(0,0,0,.42);padding:5px 12px;border-radius:999px;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none;z-index:3}
-.bgs-mark{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border:1.5px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.25),inset 0 0 12px rgba(0,0,0,.12)}
-.bgs-sel{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:12px;white-space:nowrap}
-.bgs-sel b{font-size:14px}
-.bgs-sel .rm{color:#FF9C95;font-weight:600}
-.bgs-low{flex:0 0 auto;background:rgba(30,30,34,.86);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border-radius:16px 16px 0 0;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
-.bgs-tabs{display:flex;gap:6px;padding:9px 10px 0}
-.bgs-tab{border:0;background:rgba(255,255,255,.12);color:#dcdce2;font-size:12px;padding:6px 13px;border-radius:999px}
-.bgs-tab.on{background:rgba(255,255,255,.94);color:#111}
-.bgs-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px 8px 10px;max-height:37vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.bgs-grid button{height:40px;font-size:23px;line-height:1;background:transparent;border:0;border-radius:9px;padding:0}
-.bgs-grid button:active{background:rgba(255,255,255,.16)}
-/* 编辑态：消息和输入栏让开，只留壁纸 + 已贴的表情 */
-#vChat.bgstk-editing #msgs{opacity:0;pointer-events:none}
-#vChat.bgstk-editing > .nav{visibility:hidden}
-#vChat.bgstk-editing .inputbar,#vChat.bgstk-editing .quote-bar,#vChat.bgstk-editing .panel{display:none!important}
+
 /* ============ 整页 ============ */
 .page{
   position:absolute;inset:0;background:#F2F2F2;display:flex;flex-direction:column;z-index:40;
@@ -2209,8 +2176,6 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
         </div>
       </div>
 
-      <div class="bgstk-layer" id="bgstkLayer"></div>
-
       <div class="quote-bar" id="quoteBar" hidden>
         <div class="qbody"><b id="quoteName">对方</b><span id="quoteText"></span></div>
         <button class="icon-btn" id="quoteClose" aria-label="取消引用"></button>
@@ -2227,25 +2192,6 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
         <button class="send-btn" id="btnSend">发送</button>
       </div>
 
-      <!-- 聊天背景：全屏贴表情 -->
-      <div class="bgs-edit" id="bgsEdit" hidden>
-        <div class="bgs-top">
-          <button class="icon-btn" id="bgsCancel" aria-label="关闭"></button>
-          <div class="bgs-tt">聊天背景</div>
-          <button class="icon-btn" id="bgsOk" aria-label="完成"></button>
-        </div>
-        <div class="bgs-mid" id="bgsMid">
-          <div class="bgs-tip" id="bgsTip">点一下表情，自动帮你排好几个散开</div>
-        </div>
-        <div class="bgs-low">
-          <div class="bgs-tabs" id="bgsTabs">
-            <button class="bgs-tab on" data-bgt="all">全部</button>
-            <button class="bgs-tab" data-bgt="heart">爱心</button>
-            <button class="bgs-tab" data-bgt="face">表情与人物</button>
-          </div>
-          <div class="bgs-grid" id="bgsGrid"></div>
-        </div>
-      </div>
     </section>
 
     <!-- ===== 页面：字卡板块（卡库首页） ===== -->
@@ -3553,7 +3499,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v208';
+const APP_VER = 'v209';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7576,295 +7522,13 @@ function stepperHTML(id, val, min, max) {
     '<input type="number" min="' + min + '" max="' + max + '" step="1" value="' + val + '" inputmode="numeric">' +
     '<button data-d="1" aria-label="增加">＋</button></div>';
 }
-/* =========================================================
-   聊天背景贴表情：长按空白处贴一个，双方都能贴、都能移出
-   ========================================================= */
-const BGSTK_EMOJI = ['🤍','💙','❤️','🧡','💛','💚','🩵','💜','🖤','🩷','🤎','⭐','✨','💫',
-  '😀','😃','😄','😁','😆','😅','😂','🤣','🙂','🙃','😉','😊','😌','🥰','😍','🤩','😘','😗',
-  '😚','😙','🥲','😋','😛','😜','🤪','😝','🤗','🫣','🤭','🤫','🫡','🤔','😐','😑','😶','🫠',
-  '🙄','😏','😒','😔','😞','😟','😕','🙁','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡',
-  '🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','😴','🤤','😪','😵','🥴','🤐','🤢','🤧','😷',
-  '🤗','🥳','😎','🤓','🧐','🤨','😬','🫨'];
-function bgStkOn() { return S.settings.bgStk !== false; }
-function bgStkRate() { const v = Number(S.settings.bgStkRate); return isFinite(v) ? Math.max(0, Math.min(100, v)) : 5; }
-function bgStkOf(c) {
-  if (!c) return [];
-  if (!Array.isArray(c.bgStk)) c.bgStk = [];
-  return c.bgStk;
-}
+/* 背景贴图功能已移除，只保留「有壁纸时让消息层透出背景」 */
 function paintBgStickers() {
-  const layer = document.getElementById('bgstkLayer');
-  if (!layer) return;
-  const c = currentChat();
-  const list = bgStkOn() ? bgStkOf(c).slice() : [];
-  layer.innerHTML = list.map(function (it) {
-    const fs = Math.round(30 * (it.s || 1));
-    return '<button class="bgstk' + (it.by === 'ta' ? ' ta' : '') + '" data-bgstk="' + it.id +
-      '" style="left:' + it.x + '%;top:' + it.y + '%;font-size:' + fs + 'px;--rot:' + (it.r || 0) + 'deg">' + it.e + '</button>';
-  }).join('');
-  Array.prototype.forEach.call(layer.querySelectorAll('[data-bgstk]'), function (btn) {
-    btn.onclick = function (ev) { ev.stopPropagation(); showBgStkPick(btn.dataset.bgstk); };
-  });
-  /* 有贴表情时消息层要透明，露出下面那层（也露出壁纸），颜色本来就和 --bg 一样 */
-  const box = $('#msgs');
-  if (box) box.classList.toggle('hasbg', !!url__bg() || list.length > 0);
+  const box = document.getElementById('msgs');
+  if (box) box.classList.toggle('hasbg', !!url__bg());
 }
-function url__bg() {
-  try {
-    const c = currentChat();
-    const skinBg = (S.settings.skin && S.settings.skin.bgAsset) ? ASSET_URLS.get(S.settings.skin.bgAsset) : '';
-    return (c && c.bgAsset ? ASSET_URLS.get(c.bgAsset) : '') || skinBg || '';
-  } catch (e) { return ''; }
-}
-function showBgStkPick(id) {
-  const layer = document.getElementById('bgstkLayer');
-  if (!layer) return;
-  const old = layer.querySelector('.bgstk-pick');
-  if (old) old.remove();
-  const it = bgStkOf(currentChat()).find(function (x) { return x.id === id; });
-  if (!it) return;
-  const el = document.createElement('div');
-  el.className = 'bgstk-pick';
-  el.innerHTML = '<span>已选择 <b>' + it.e + '</b></span><span class="rm">移除</span>';
-  el.style.left = it.x + '%';
-  el.style.top = it.y + '%';
-  el.onclick = function (ev) { ev.stopPropagation(); removeBgSticker(id); };
-  layer.appendChild(el);
-}
-/* 自动排版：不用先点位置，贴一个就自己找空处散落，大小也随机 */
-/* 编辑页里只在壁纸可见区排，不要钻进底部表情面板后面 */
-function bgStkBounds() {
-  try {
-    const lay = document.getElementById('bgstkLayer');
-    const mid = document.getElementById('bgsMid');
-    const ed = document.getElementById('bgsEdit');
-    if (ed && !ed.hidden && lay && mid) {
-      const lr = lay.getBoundingClientRect(), mr = mid.getBoundingClientRect();
-      if (lr.height > 0 && mr.height > 0) {
-        const top = (mr.top - lr.top) / lr.height * 100;
-        const bot = (mr.bottom - lr.top) / lr.height * 100;
-        return { x0: 6, x1: 94, y0: top + 3.5, y1: bot - 3.5 };
-      }
-    }
-  } catch (e) { }
-  return { x0: 7, x1: 93, y0: 8, y1: 88 };
-}
-function bgStkAutoPos(c, strict) {
-  const list = bgStkOf(c) || [];
-  const bd = bgStkBounds();
-  const sizes = [0.72, 0.86, 1, 1.12, 1.28];
-  let best = null, bestGap = -1;
-  for (let i = 0; i < 90; i++) {
-    const sc = sizes[Math.floor(Math.random() * sizes.length)];
-    const cand = {
-      x: bd.x0 + Math.random() * (bd.x1 - bd.x0),
-      y: bd.y0 + Math.random() * Math.max(2, bd.y1 - bd.y0),
-      s: sc,
-      r: Math.round((Math.random() * 24 - 12))
-    };
-    let gap = 999;
-    for (let j = 0; j < list.length; j++) {
-      const o = list[j];
-      const dx = (cand.x - o.x) * 0.62;
-      const dy = cand.y - o.y;
-      const need = 7.5 + (o.s || 1) * 2.5 + sc * 2.5;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < gap) gap = d;
-      if (gap < need) { gap = -1; break; }
-    }
-    if (gap > bestGap) { bestGap = gap; best = cand; }
-    if (gap >= 0) return cand;
-    if (i > 24 && bestGap > 12) return best;
-  }
-  if (strict) return null;
-  return best || { x: 50, y: 45, s: 1, r: 0 };
-}
-/* 点一下表情，自动在背景上排好几个（大小不同、错落散开），空间不够就少排几个 */
-async function addBgStickerBurst(e, by) {
-  const c = currentChat();
-  if (!c) return 0;
-  const want = 6;
-  let added = 0;
-  const list = bgStkOf(c);
-  for (let i = 0; i < want; i++) {
-    const pos = bgStkAutoPos(c, i > 2);
-    if (!pos) break;
-    const it = {
-      id: uid(), e: e,
-      x: Math.round(pos.x * 10) / 10,
-      y: Math.round(pos.y * 10) / 10,
-      s: pos.s || 1, r: pos.r || 0,
-      by: by === 'ta' ? 'ta' : 'me', ts: Date.now() + i
-    };
-    list.push(it);
-    added++;
-  }
-  if (!added) { toast('背景已经贴满了'); return 0; }
-  await dbPut('chats', c);
-  paintBgStickers();
-  return added;
-}
-async function addBgSticker(e, x, y, by) {
-  const c = currentChat();
-  if (!c) return null;
-  let pos;
-  if (x == null || y == null) {
-    pos = bgStkAutoPos(c);
-  } else {
-    pos = { x: Math.max(5, Math.min(95, Math.round(x))), y: Math.max(7, Math.min(93, Math.round(y))), s: 1, r: 0 };
-  }
-  const it = {
-    id: uid(), e: e,
-    x: Math.round(pos.x * 10) / 10,
-    y: Math.round(pos.y * 10) / 10,
-    s: pos.s || 1,
-    r: pos.r || 0,
-    by: by === 'ta' ? 'ta' : 'me', ts: Date.now()
-  };
-  bgStkOf(c).push(it);
-  await dbPut('chats', c);
-  paintBgStickers();
-  return it;
-}
-async function removeBgSticker(id) {
-  const c = currentChat();
-  if (!c) return;
-  c.bgStk = bgStkOf(c).filter(function (x) { return x.id !== id; });
-  await dbPut('chats', c);
-  paintBgStickers();
-  toast('已移出');
-}
-let bgStkPoint = null;
-function openBgStkPanel(x, y) {
-  bgStkPoint = { x: x, y: y };
-  S.ui.panel = 'bgstk';
-  const p = $('#panel'); const vc = $('#vChat');
-  if (vc) vc.classList.add('pnl');
-  p.classList.add('open');
-  $$('#btnEmoji,#btnCardTab,#btnPlus').forEach(function (b) { b.style.color = ''; });
-  renderBgStkPanel();
-  setTimeout(function () { scrollBottom(); }, 30);
-}
-function renderBgStkPanel() {
-  if (S.ui.panel !== 'bgstk') return;
-  const p = $('#panel');
-  p.innerHTML = '<div class="pane-head"><span>贴到聊天背景 · 点一个表情</span><span class="pane-sub">贴好后点它可移除</span></div>' +
-    '<div class="bgstk-grid">' + BGSTK_EMOJI.map(function (e) { return '<button data-bge="' + e + '">' + e + '</button>'; }).join('') + '</div>';
-  Array.prototype.forEach.call(p.querySelectorAll('[data-bge]'), function (b) {
-    b.onclick = async function () {
-      const e = b.dataset.bge;
-      const pt = bgStkPoint || { x: 50, y: 40 };
-      closePanel();
-      await addBgSticker(e, pt.x, pt.y, 'me');
-      toast('已贴 ' + e + '，点它可以移除');
-    };
-  });
-}
-/* TA 回你的时候，按概率顺手往背景贴一个 */
-function maybeTaBgSticker() {
-  if (!bgStkOn()) return;
-  const rate = bgStkRate();
-  if (rate <= 0) return;
-  if (Math.random() * 100 >= rate) return;
-  const e = BGSTK_EMOJI[Math.floor(Math.random() * BGSTK_EMOJI.length)];
-  addBgSticker(e, null, null, 'ta').catch(function () { });
-}
-/* ---- 全屏编辑：长按背景进来，点位置 + 点表情 ---- */
-const BGSTK_HEART = BGSTK_EMOJI.slice(0, 14);
-const BGSTK_FACE = BGSTK_EMOJI.slice(14);
-let bgsPoint = { x: 50, y: 45 };
-let bgsSelId = null;
-let bgsTab = 'all';
-function bgEditor() { return document.getElementById('bgsEdit'); }
-function openBgStkEditor(x, y) {
-  if (!bgStkOn()) { toast('背景贴表情已在设置里关掉了'); return; }
-  const el = bgEditor();
-  if (!el) return;
-  bgsPoint = { x: x == null ? 50 : x, y: y == null ? 45 : y };
-  bgsSelId = null;
-  bgsTab = 'all';
-  const cancel = $('#bgsCancel'), ok = $('#bgsOk');
-  if (cancel) cancel.textContent = '✕';
-  if (ok) ok.textContent = '✓';
-  document.getElementById('vChat').classList.add('bgstk-editing');
-  el.hidden = false;
-  try { closePanel(); } catch (e) { }
-  paintBgStickers();
-  paintBgsMid();
-  renderBgsGrid();
-  const tip = document.getElementById('bgsTip');
-  if (tip) {
-    tip.style.transition = 'opacity .4s'; tip.style.opacity = '1';
-    clearTimeout(openBgStkEditor._t);
-    openBgStkEditor._t = setTimeout(function () { tip.style.opacity = '0'; }, 2600);
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('#bgsTabs .bgs-tab'), function (b) {
-    b.classList.toggle('on', b.dataset.bgt === bgsTab);
-  });
-}
-function closeBgStkEditor() {
-  const el = bgEditor();
-  if (el) el.hidden = true;
-  document.getElementById('vChat').classList.remove('bgstk-editing');
-  bgsSelId = null;
-}
-function paintBgsMid() {
-  const mid = document.getElementById('bgsMid');
-  if (!mid) return;
-  Array.prototype.forEach.call(mid.querySelectorAll('.bgs-sel'), function (n) { n.remove(); });
-  const mark = null;
-  const it = bgsSelId ? bgStkOf(currentChat()).find(function (x) { return x.id === bgsSelId; }) : null;
-  if (mark) {
-    if (mark) { mark.hidden = true; }
-  }
-  if (it) {
-    const sel = document.createElement('div');
-    sel.className = 'bgs-sel';
-    sel.style.left = Math.max(20, Math.min(80, it.x)) + '%';
-    sel.style.top = it.y + '%';
-    sel.style.transform = it.y > 76 ? 'translate(-50%,-185%)' : 'translate(-50%,165%)';
-    sel.innerHTML = '<span>已选择 <b>' + it.e + '</b></span><span class="rm">移除</span>';
-    sel.onclick = function (ev) { ev.stopPropagation(); removeBgSticker(it.id).then(function () { bgsSelId = null; paintBgsMid(); }); };
-    mid.appendChild(sel);
-  }
-}
-function renderBgsGrid() {
-  const grid = document.getElementById('bgsGrid');
-  if (!grid) return;
-  const list = bgsTab === 'heart' ? BGSTK_HEART : (bgsTab === 'face' ? BGSTK_FACE : BGSTK_EMOJI);
-  grid.innerHTML = list.map(function (e) { return '<button data-bge="' + e + '">' + e + '</button>'; }).join('');
-  Array.prototype.forEach.call(grid.querySelectorAll('[data-bge]'), function (b) {
-    b.onclick = async function () {
-      await addBgStickerBurst(b.dataset.bge, 'me');
-      bgsSelId = null;
-      paintBgsMid();
-    };
-  });
-}
-(function bindBgStkEditor() {
-  const mid = document.getElementById('bgsMid');
-  if (mid) mid.onclick = function (e) {
-    if (e.target.closest && e.target.closest('.bgs-sel')) return;
-    const r = mid.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    const x = (e.clientX - r.left) / r.width * 100;
-    const y = (e.clientY - r.top) / r.height * 100;
-    const near = bgStkOf(currentChat()).find(function (it) { return Math.abs(it.x - x) < 7.5 && Math.abs(it.y - y) < 7.5; });
-    bgsSelId = near ? near.id : null;
-    paintBgsMid();
-  };
-  const tabs = document.getElementById('bgsTabs');
-  if (tabs) tabs.onclick = function (e) {
-    const b = e.target.closest && e.target.closest('.bgs-tab');
-    if (!b) return;
-    bgsTab = b.dataset.bgt;
-    Array.prototype.forEach.call(tabs.querySelectorAll('.bgs-tab'), function (x) { x.classList.toggle('on', x === b); });
-    renderBgsGrid();
-  };
-  const c = document.getElementById('bgsCancel'), o = document.getElementById('bgsOk');
-  if (c) c.onclick = function () { closeBgStkEditor(); };
-  if (o) o.onclick = function () { closeBgStkEditor(); toast('背景已保存'); };
-})();
+function closeBgStkEditor() { }
+function maybeTaBgSticker() { }
 function renderReplyPage() {
   const s = S.settings;
   const groupOpts = ['<option value="all">全部字卡</option>'].concat(S.cardGroups.map(g => '<option value="' + g.id + '">' + esc(g.name) + '</option>')).join('');
@@ -7944,12 +7608,6 @@ function renderReplyPage() {
     stepperHTML('dayFast', (s.dayFastMin == null ? 5 : s.dayFastMin), 1, 1440) + '</div>' +
     '<div class="row"><div class="label">最慢（分钟）</div>' +
     stepperHTML('daySlow', (s.daySlowMin == null ? 20 : s.daySlowMin), 1, 1440) + '</div>' +
-    '</div>' +
-    '<div class="sec">' +
-    '<div class="row"><div class="label">聊天背景贴表情<small>长按聊天空白处贴一个；关掉后贴不了，TA 也不会往背景上贴</small></div>' +
-    '<div class="switch' + (s.bgStk !== false ? ' on' : '') + '" id="swBgStk"></div></div>' +
-    '<div class="row"><div class="label">TA 贴表情概率<small>对方每次回你时，顺手往背景贴一个的概率</small></div>' +
-    '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inBgStk" value="' + (s.bgStkRate == null ? 5 : s.bgStkRate) + '"><span>%</span></div></div>' +
     '</div>' +
     '<div class="sec">' +
     '<div class="row"><div class="label">使用哪组字卡</div>' +
@@ -8079,21 +7737,6 @@ function renderReplyPage() {
     S.settings.surveySlowSec = Math.max(Number(S.settings.surveyFastSec || 6) + 1, clamp(parseFloat(e.target.value) || 15, 1, 7200));
     await persistSettings(); await svSyncTimingToChat(); renderReplyPage();
   };
-  if ($('#swBgStk')) $('#swBgStk').onclick = async () => {
-    S.settings.bgStk = S.settings.bgStk === false;
-    await persistSettings(); try { paintBgStickers(); } catch (e) { } renderReplyPage();
-  };
-  if ($('#inBgStk')) {
-    const inp2 = $('#inBgStk');
-    const commit = async () => {
-      let v = parseInt(String(inp2.value || '0').replace(/[^0-9]/g, ''), 10);
-      if (!isFinite(v)) v = 0;
-      S.settings.bgStkRate = Math.max(0, Math.min(100, v));
-      await persistSettings();
-    };
-    inp2.onchange = commit;
-    inp2.onblur = commit;
-  }
   if ($('#swNotify')) $('#swNotify').onclick = async () => {
     S.settings.notify = S.settings.notify === false;
     await persistSettings(); renderReplyPage();
@@ -8449,37 +8092,6 @@ function bindUI() {
 
   // 长按消息
   bindLongPress($('#msgs'), '.msg', el => openMsgActions(el.dataset.id));
-  /* 长按聊天空白处：往背景上贴表情（就贴在手指那一点） */
-  (function () {
-    const box = $('#msgs');
-    if (!box) return;
-    let tm = null, sx = 0, sy = 0;
-    const stop = function () { clearTimeout(tm); tm = null; };
-    box.addEventListener('pointerdown', function (e) {
-      if (!bgStkOn()) return;
-      if (e.target.closest && e.target.closest('.msg, .bgstk')) return;   /* 气泡和已贴的表情长按不算 */
-      stop(); sx = e.clientX; sy = e.clientY;
-      tm = setTimeout(function () {
-        tm = null;
-        const r = box.getBoundingClientRect();
-        if (!r.width || !r.height) return;
-        const x = (sx - r.left) / r.width * 100;
-        const y = (sy - r.top) / r.height * 100;
-        try { closePanel(); } catch (err) { }
-        openBgStkEditor(Math.max(6, Math.min(94, x)), Math.max(8, Math.min(90, y)));
-        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { }
-      }, 420);
-    }, { passive: true });
-    box.addEventListener('pointermove', function (e) {
-      if (tm && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) stop();
-    }, { passive: true });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { box.addEventListener(ev, stop, { passive: true }); });
-    box.addEventListener('contextmenu', function (e) { if (!(e.target.closest && e.target.closest('.msg'))) e.preventDefault(); });
-    box.addEventListener('click', function (e) {
-      const pick = document.querySelector('.bgstk-pick');
-      if (pick && !(e.target.closest && (e.target.closest('.bgstk-pick') || e.target.closest('.bgstk')))) pick.remove();
-    });
-  })();
   bindSwipe($('#chatList'), '.chat-item');
   bindSwipe($('#contactBody'), '.cell');
   bindLongPress($('#chatList'), '.chat-item', el => chatMenu(el.dataset.id));
