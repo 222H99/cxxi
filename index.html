@@ -12,7 +12,7 @@
 <meta name="pwa" content="1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>try{var _sk=localStorage.getItem('wx_skin_v1');if(_sk){var _m=document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');if(_m)_m.setAttribute('content',_sk==='night'?'black-translucent':'default');}}catch(e){}</script>
+<script>try{var _m=document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');var _sbs=localStorage.getItem('cxxi_sb_style');if(_m&&_sbs){_m.setAttribute('content',_sbs);}else{var _sk=localStorage.getItem('wx_skin_v1');if(_m&&_sk)_m.setAttribute('content',_sk==='night'?'black-translucent':'default');}}catch(e){}</script>
 <meta name="format-detection" content="telephone=no">
 <title>cxxi</title>
 <style>
@@ -3566,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v238';
+const APP_VER = 'v239';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3893,7 +3893,9 @@ function applySkin() {
   document.body.dataset.redbox = 'theme';   /* 红包固定跟随主题色 */
   /* 全局美化里可以声明状态栏：cxxi:statusbar=dark（电量栏跟顶栏同色）
      和 cxxi:statusbar-color=#xxxxxx（主题色/地址栏色） */
-  const _uiCss = String(S.settings.uiCss || '');
+  /* 状态栏（电量栏）标记可以从任意一层美化里声明：全局 / 聊天窗口 / 字体，
+     只导入「窗口」皮肤也能让电量栏跟着顶栏变色 */
+  const _uiCss = [S.settings.uiCss, S.settings.chatCss, S.settings.fontCss].map(function (x) { return String(x || ''); }).join('\n');
   const _sbDark = /cxxi:statusbar=dark/i.test(_uiCss);
   const _sbCol = (_uiCss.match(/cxxi:statusbar-color=(#[0-9a-fA-F]{3,8})/i) || [])[1] || '';
   const meta = document.querySelector('meta[name=theme-color]');
@@ -3902,6 +3904,9 @@ function applySkin() {
      不用 black——那是实心纯黑条，跟顶栏对不上（装到主屏后重开一次生效） */
   const sbm = document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');
   const _wantSb = (_sbDark || presetSafe === 'night') ? 'black-translucent' : 'default';
+  /* 记住这次要的状态栏样式：冷启动时 head 里那段脚本会照它先设好，
+     免得每次开 App 都先看到一条白条（iOS 只在启动时读一次） */
+  try { localStorage.setItem('cxxi_sb_style', _wantSb); } catch (e) { }
   if (sbm && sbm.getAttribute('content') !== _wantSb) {
     sbm.setAttribute('content', _wantSb);
     /* iOS 装到主屏后状态栏样式只在冷启动读一次，运行时切换不会立刻变，
