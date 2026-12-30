@@ -1291,6 +1291,31 @@ html,body,.app,.app *{-webkit-user-select:none !important;user-select:none !impo
 .ln-row{display:flex;justify-content:flex-end;margin-top:14px}
 .ln-send{height:42px;padding:0 26px;border:0;border-radius:14px;background:#4C9AF5;color:#fff;font-size:14px;font-weight:600;
   box-shadow:0 10px 22px rgba(76,154,245,.32)}
+/* 回信小弹窗（回信时弹出来写，键盘弹起时整块跟着抬到键盘上方） */
+.lnpop{position:fixed;left:0;right:0;top:0;bottom:0;z-index:150;display:none}
+.lnpop.open{display:block}
+.lnpop-bd{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(18,20,24,.22)}
+.lnpop-card{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--kbd,0px) + 14px);
+  width:min(92vw,380px);background:#fff;border-radius:20px;padding:13px 13px 11px;
+  box-shadow:0 20px 54px rgba(0,0,0,.22),0 2px 8px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:10px;
+  box-sizing:border-box}
+.lnpop-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px}
+.lnpop-hd b{font-size:13.5px;color:#1e2126;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnpop-hd button{height:28px;padding:0 10px;border:0;border-radius:9px;background:rgba(0,0,0,.05);color:#7d848e;font-size:12px;font-weight:500}
+.lnpop-card textarea{width:100%;height:134px;border:.5px solid rgba(0,0,0,.09);border-radius:14px;background:#F6F7F9;
+  padding:12px 13px;font-size:15px;line-height:1.72;color:#20242a;resize:none;outline:none;font-family:inherit;box-sizing:border-box}
+.lnpop-ft{display:flex;justify-content:flex-end;gap:9px}
+.lnpop-ft button{height:38px;padding:0 20px;border:0;border-radius:12px;font-size:13.5px;font-weight:600}
+#lnPopCancel{background:rgba(0,0,0,.06);color:#3a3f47}
+#lnPopSend{background:#4C9AF5;color:#fff;box-shadow:0 8px 18px rgba(76,154,245,.3)}
+[data-skin="night"] .lnpop-card{background:#1C1D22;box-shadow:0 20px 54px rgba(0,0,0,.6)}
+[data-skin="night"] .lnpop-hd b{color:#EDEFF2}
+[data-skin="night"] .lnpop-hd button{background:rgba(255,255,255,.1);color:#A9B0BA}
+[data-skin="night"] .lnpop-card textarea{background:#26282E;color:#EDEFF2;border-color:rgba(255,255,255,.12)}
+[data-skin="night"] #lnPopCancel{background:rgba(255,255,255,.1);color:#DDE0E6}
+/* 信件页底部：点这里弹出回信小窗 */
+.lv-open{flex:1;height:40px;border-radius:14px;border:.5px solid rgba(0,0,0,.1);background:rgba(255,255,255,.94);
+  color:#9aa0a8;font-size:13.5px;text-align:left;padding:0 14px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-skin="night"] .mb-card{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);box-shadow:0 6px 18px rgba(0,0,0,.3)}
 [data-skin="night"] .mb-rtop b{color:#EDEFF2}
 [data-skin="night"] .mb-rtext{color:#98A0AB}
@@ -2592,6 +2617,16 @@ https://example.com/2.mp3"></textarea>
       </div>
     </div>
 
+
+    <!-- 回信小弹窗 -->
+    <div class="lnpop" id="lnPop">
+      <div class="lnpop-bd" id="lnPopBd"></div>
+      <div class="lnpop-card">
+        <div class="lnpop-hd"><b id="lnPopWho">回信</b><button id="lnPopFold">收起</button></div>
+        <textarea id="lnPopTx" placeholder="写点什么…"></textarea>
+        <div class="lnpop-ft"><button id="lnPopCancel">取消</button><button id="lnPopSend">寄出</button></div>
+      </div>
+    </div>
     <!-- 通话弹窗 -->
     <div class="call-overlay" id="callOverlay">
       <div class="call-card" id="callCard">
@@ -3500,7 +3535,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v212';
+const APP_VER = 'v213';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10728,6 +10763,92 @@ function openLetter(id) {
   renderLetterView();
   openPage('pageLetterView');
 }
+/* ---------- 回信小弹窗：点正文旁的「回给 …」就弹出来写，键盘弹起时整块跟着抬 ---------- */
+const LNPOP = { letterId: null, draft: {}, timer: 0 };
+function lnPopKbd() {
+  const vv = window.visualViewport;
+  if (!vv) return 0;
+  const visBottom = (vv.offsetTop || 0) + vv.height;
+  let k = Math.round(window.innerHeight - visBottom);
+  if (!isFinite(k) || k < 0) k = 0;
+  return k;
+}
+function lnPopApply() {
+  const pop = $('#lnPop');
+  if (!pop || !pop.classList.contains('open')) return;
+  document.documentElement.style.setProperty('--kbd', lnPopKbd() + 'px');
+  lockWinScroll();
+}
+function lnPopOpen(letterId) {
+  const l = (S.feed.letters || []).find(function (x) { return x.id === letterId; });
+  const pop = $('#lnPop'), tx = $('#lnPopTx');
+  if (!l || !pop || !tx) return;
+  LNPOP.letterId = letterId;
+  const nm = letterName(l.side === 'me' ? 'ta' : l.side, l);
+  if ($('#lnPopWho')) $('#lnPopWho').textContent = '回信给 ' + nm;
+  tx.placeholder = '回给 ' + nm + '…';
+  tx.value = LNPOP.draft[letterId] || '';
+  pop.classList.add('open');
+  /* 必须在这次点击的手势里 focus，iOS 才肯把键盘弹出来 */
+  try { tx.focus({ preventScroll: true }); } catch (e) { try { tx.focus(); } catch (e2) { } }
+  kbSettle(lnPopApply); lnPopApply();
+  if (LNPOP.timer) clearInterval(LNPOP.timer);
+  /* 键盘是动画弹起的，几百毫秒内高度一直在变：干脆一直盯着，位置永远贴键盘上沿 */
+  LNPOP.timer = setInterval(function () { try { lnPopApply(); } catch (e) { } }, 260);
+}
+function lnPopClose(keepDraft) {
+  const pop = $('#lnPop'), tx = $('#lnPopTx');
+  if (!pop) return;
+  if (keepDraft && LNPOP.letterId && tx) LNPOP.draft[LNPOP.letterId] = tx.value;
+  if (!keepDraft && LNPOP.letterId) delete LNPOP.draft[LNPOP.letterId];
+  pop.classList.remove('open');
+  document.documentElement.style.setProperty('--kbd', '0px');
+  if (LNPOP.timer) { clearInterval(LNPOP.timer); LNPOP.timer = 0; }
+  try { if (tx) tx.blur(); } catch (e) { }
+}
+async function lnPopSend() {
+  const id = LNPOP.letterId, tx = $('#lnPopTx');
+  if (!id || !tx) return;
+  const text = tx.value.replace(/\s+$/, '');
+  if (!text.trim()) { toast('写点内容再回'); return; }
+  tx.value = '';
+  lnPopClose(false);
+  await sendLetterReply(id, text);
+  try { toast('回信寄出去了'); } catch (e) { }
+}
+(function bindLnPop() {
+  const pop = $('#lnPop');
+  if (!pop || pop.__bound) return;
+  pop.__bound = true;
+  if ($('#lnPopBd')) $('#lnPopBd').onclick = function () { lnPopClose(true); };
+  if ($('#lnPopFold')) $('#lnPopFold').onclick = function () { lnPopClose(true); };
+  if ($('#lnPopCancel')) $('#lnPopCancel').onclick = function () { const tx = $('#lnPopTx'); if (tx) tx.value = ''; lnPopClose(false); };
+  if ($('#lnPopSend')) $('#lnPopSend').onclick = lnPopSend;
+  const tx = $('#lnPopTx');
+  if (tx) {
+    /* 输入时把字写长一点，别在弹窗里滚来滚去 */
+    tx.addEventListener('input', function () {
+      tx.style.height = 'auto';
+      tx.style.height = Math.max(134, Math.min(214, tx.scrollHeight)) + 'px';
+    });
+    tx.addEventListener('focus', function () { kbSettle(lnPopApply); });
+    tx.addEventListener('blur', function () { setTimeout(lnPopApply, 120); });
+  }
+  const vv = window.visualViewport;
+  if (vv) { vv.addEventListener('resize', function () { kbSettle(lnPopApply); }); vv.addEventListener('scroll', function () { kbSettle(lnPopApply); }); }
+  /* 切页 / 返回 / 打开别的弹层时顺手收掉，别留着挡路 */
+  const _op = window.openPage;
+  if (typeof _op === 'function') {
+    window.openPage = function (name) {
+      try { if (pop.classList.contains('open') && name !== 'pageLetterView') lnPopClose(true); } catch (e) { }
+      return _op.apply(this, arguments);
+    };
+  }
+})();
+/* 回复框（帖子页底部那种）也会复用它：这里包一层，谁调用都能弹 */
+window.lnPopOpen = lnPopOpen;
+window.lnPopClose = lnPopClose;
+
 function renderLetterView() {
   const body = $('#letterViewBody');
   if (!body) return;
@@ -10749,14 +10870,15 @@ function renderLetterView() {
         '<div class="lv-rtx">' + esc(r.text || '') + '</div></div>';
     }).join('') + '</div>';
   }
+  const toNm = letterName(l.side === 'me' ? 'ta' : l.side, l);
   html += '</div>' +
-    '<div class="lv-bar"><textarea id="lvIn" placeholder="回给 ' + esc(letterName(l.side === 'me' ? 'ta' : l.side, l)) + '…"></textarea>' +
+    '<div class="lv-bar"><button class="lv-open" id="lvOpen">回给 ' + esc(toNm) + '…</button>' +
     '<button class="lv-send" id="lvSend">回信</button></div>';
   body.innerHTML = html;
-  if ($('#lvSend')) $('#lvSend').onclick = function () { sendLetterReply(S.ui.letterId); };
-  if ($('#lvIn')) $('#lvIn').onkeydown = function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendLetterReply(S.ui.letterId); }
-  };
+  /* 回信改成弹小窗写：点条子或「回信」都弹，字看得清、好改 */
+  const openPop = function () { lnPopOpen(S.ui.letterId); };
+  if ($('#lvOpen')) $('#lvOpen').onclick = openPop;
+  if ($('#lvSend')) $('#lvSend').onclick = openPop;
 }
 function renderLetterNew() {
   const body = $('#letterNewBody');
@@ -10890,13 +11012,13 @@ async function sendLetter() {
   renderDiscover();
   scheduleLetterReply(letter);
 }
-async function sendLetterReply(letterId) {
+async function sendLetterReply(letterId, textArg) {
   const inp = $('#lvIn');
   const target = (S.feed.letters || []).find(function (x) { return x.id === letterId; });
-  if (!target || !inp) return;
-  const text = inp.value.replace(/\s+$/, '');
+  if (!target) return;
+  const text = String(textArg != null ? textArg : (inp ? inp.value : '')).replace(/\s+$/, '');
   if (!text.trim()) return toast('写点内容再回');
-  inp.value = '';
+  if (inp) inp.value = '';
   letterReplies(target).push({ id: uid(), side: 'me', text: text, ts: Date.now() });
   target.unread = false;
   await saveFeed(); renderLetterView(); renderLetters(); renderDiscover();
