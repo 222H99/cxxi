@@ -3536,7 +3536,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v218';
+const APP_VER = 'v221';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9571,13 +9571,21 @@ function fitApp() {
     if (ph.style.height) { ph.style.height = ''; ph.removeAttribute('data-fit'); }
     return;
   }
-  const vv = window.visualViewport;
-  let h = vv ? Math.round((vv.offsetTop || 0) + vv.height) : Math.round(window.innerHeight);
-  if (!h || !isFinite(h) || h < 200) return;
+  const ih = Math.round(window.innerHeight) || 0;
+  if (!ih || !isFinite(ih) || ih < 200) return;
+  const ae = document.activeElement;
+  const typing = !!(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName));
+  /* 记下「没有键盘时的真实高度」：键盘收起后 WebView 有时不还原 innerHeight，
+     拿这个最大值兜住，页面才不会在底部留一大片白 */
+  if (!typing && ih > (fitApp._full || 0)) fitApp._full = ih;
+  /* 键盘开着时按 layout 视口（innerHeight）算，绝不再缩到「可视区底边」——
+     缩到可视区底边会把整个界面压扁，皮肤顶栏/状态栏那块就跟着变样 */
+  const h = typing ? ih : Math.max(ih, fitApp._full || ih);
   if (ph.getAttribute('data-fit') === String(h)) return;
   ph.setAttribute('data-fit', String(h));
   ph.style.height = h + 'px';
 }
+fitApp._full = Math.round(window.innerHeight) || 0;
 (function bindFitApp() {
   try { fitApp(); } catch (e) { }
   const vv = window.visualViewport;
