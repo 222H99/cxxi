@@ -1343,7 +1343,14 @@ body.kb-on .xp-inbar{padding-bottom:8px}
 
 /* 顶栏状态换字淡入 */
 #vChat > .nav{justify-content:space-between}
-#vChat > .nav > .nav-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex:0 0 auto;width:auto;max-width:64%;padding:0}
+#vChat > .nav > .nav-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex:0 0 auto;width:auto;max-width:72%;padding:0;
+  display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:8px;row-gap:1px;align-items:center;justify-items:start;text-align:left}
+#vChat > .nav > .nav-mid > .nav-ava{grid-column:1;grid-row:1/3;width:32px;height:32px;flex:0 0 32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;letter-spacing:0;
+  background:linear-gradient(135deg,#8E9AE6,#E08AB4);background-size:cover;background-position:center;overflow:hidden}
+#vChat > .nav > .nav-mid > .nav-name{grid-column:2;grid-row:1;text-align:left}
+#vChat > .nav > .nav-mid > .nav-status{grid-column:2;grid-row:2;text-align:left}
+#vChat > .nav > .nav-mid:not(:has(.nav-ava)){display:block;text-align:center}
 #navStatus{text-align:center;transition:opacity .2s ease,transform .2s ease}
 #navStatus.st-out{opacity:0;transform:translateY(-4px)}
 #navStatus.st-in{animation:stIn .4s cubic-bezier(.2,.9,.25,1)}
@@ -2145,6 +2152,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
       <header class="nav">
         <button class="icon-btn" id="btnChatBack" aria-label="返回"></button>
         <div class="nav-mid" id="navMid">
+          <div class="nav-ava" id="navAva"></div>
           <div class="nav-name" id="navName">TA</div>
           <div class="nav-status" id="navStatus">在线</div>
         </div>
@@ -3481,7 +3489,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v194';
+const APP_VER = 'v195';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3791,6 +3799,10 @@ function applySkin() {
   r.style.setProperty('--ta-ink', k.taInk || '#111');
   r.style.setProperty('--rad', (Number(S.settings.chatRad) >= 0 ? Number(S.settings.chatRad) : 6) + 'px');
   r.dataset.bub = S.settings.bubbleShape || 'round';
+  /* 气泡色 / 主题色是否被用户改过：皮肤据此决定「用默认皮肤色」还是「跟随设置」 */
+  r.dataset.bubcustom = (k.myBubble && k.myBubble !== '#DDDFE3') ? '1' : '0';
+  r.dataset.tacustom = (k.taBubble && k.taBubble !== '#F6F6F8') ? '1' : '0';
+  r.dataset.acccustom = (k.accent && k.accent !== '#8A8F98') ? '1' : '0';
   r.style.setProperty('--chat-font', (Number(S.settings.chatFont) || 16) + 'px');
   r.style.setProperty('--ava-size', (Number(S.settings.avaSize) || 40) + 'px');
   r.style.setProperty('--bg', k.bgColor);
@@ -3855,7 +3867,22 @@ function applySkin() {
 function renderNav() {
   const s = S.settings;
   const cc = currentChat();
-  $('#navName').textContent = chatRemark(cc);
+  const nm = chatRemark(cc);
+  $('#navName').textContent = nm;
+  /* 顶栏头像：有图用图，没图用名字首字 + 渐变色 */
+  const avEl = $('#navAva');
+  if (avEl) {
+    const avUrl = (cc && cc.av && ASSET_URLS.get(cc.av)) || '';
+    if (avUrl) {
+      avEl.style.backgroundImage = 'url("' + avUrl + '")';
+      avEl.style.background = 'transparent center/cover no-repeat url("' + avUrl + '")';
+      avEl.textContent = '';
+    } else {
+      avEl.style.backgroundImage = '';
+      avEl.style.background = avaGrad(cc && cc.name ? cc.name : nm);
+      avEl.textContent = String(nm || 'T').slice(0, 1);
+    }
+  }
   const st = $('#navStatus');
   if (S.typing > 0) {
     st.textContent = '对方正在输入…';
