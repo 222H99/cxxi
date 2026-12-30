@@ -3517,6 +3517,35 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
       });
       try { reg.update(); } catch (e) {}
     }).catch(function () {});
+    /* ---- 开屏自查版本：不等 SW 的更新节奏，打开 400ms 就自己比对远端版本 ----
+       远端比本地新 → 清缓存 + 立刻硬刷新，不用再杀两次 App */
+    function verGuard(cb) {
+      let n = 0;
+      try { n = Number(sessionStorage.getItem('verFixN') || 0); } catch (e) { }
+      if (n >= 4) return;
+      try { sessionStorage.setItem('verFixN', String(n + 1)); } catch (e) { }
+      cb();
+    }
+    function checkVer() {
+      /* 只拉一个几十字节的 ver.txt，不去下载整个 776KB 的页面来读版本号 */
+      fetch('./ver.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return r.ok ? r.text() : '';
+      }).then(function (txt) {
+        const m = String(txt || '').match(/v[0-9]+/);
+        if (!m) return;
+        let local = '';
+        try { local = APP_VER; } catch (e) { }
+        if (!local || m[0] === local) return;
+        verGuard(function () {
+          (async function () {
+            try { const ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) { }
+            pwaHardReload('ver');
+          })();
+        });
+      }).catch(function () { });
+    }
+    setTimeout(checkVer, 400);
+    setTimeout(checkVer, 2600);
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloaded) return;
@@ -3527,7 +3556,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
       /* 30 秒内只允许自动刷新一次，防止来回刷、顺带把锁屏刷出来 */
       let last = 0;
       try { last = Number(sessionStorage.getItem('swReloadAt') || 0); } catch (e) { }
-      if (Date.now() - last < 30000) return;
+      if (Date.now() - last < 12000) return;
       try { sessionStorage.setItem('swReloadAt', String(Date.now())); } catch (e) { }
       pwaHardReload();
     });
@@ -3538,7 +3567,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v224';
+const APP_VER = 'v225';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));

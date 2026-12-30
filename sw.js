@@ -1,5 +1,5 @@
 /* cxxi PWA v54：页面走「网络优先 + 3 秒兜底缓存」，保证打开就是最新版 */
-const VER='v224';
+const VER='v225';
 const SHELL = ['./manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
@@ -52,6 +52,11 @@ self.addEventListener('fetch', e => {
       const cached = await cache.match('./index.html');
       return cached || (await net) || new Response('离线中', { status: 503 });
     })());
+    return;
+  }
+  /* 版本号文件必须永远走网络，绝不进缓存，否则永远发现不了新版本 */
+  if (url.pathname.endsWith('/ver.txt')) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response('', { status: 504 })));
     return;
   }
   if (url.pathname.endsWith('/index.html')) {
