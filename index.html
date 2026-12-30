@@ -3536,7 +3536,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v216';
+const APP_VER = 'v217';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9561,6 +9561,39 @@ $('#xpText') && ($('#xpText').placeholder = '发布你的回复');
     if (e.target && e.target.id === 'xpText') { setTimeout(pin, 260); setTimeout(pin, 620); }
   });
 })();
+/* 容器高度对齐「真正看得见的区域」：有些 WebView 的 100dvh 在键盘收起后不还原，
+   会在页面底部留一大片空白（回复栏停在中间、下面全白）；这里按可视区实时写高度，
+   键盘一收容器立刻就满回来，键盘弹起时也正好等于键盘上沿 */
+function fitApp() {
+  const ph = document.querySelector('.phone');
+  if (!ph) return;
+  if (window.innerWidth >= 620) {              /* 桌面预览：交给 CSS，别插手 */
+    if (ph.style.height) { ph.style.height = ''; ph.removeAttribute('data-fit'); }
+    return;
+  }
+  const vv = window.visualViewport;
+  let h = vv ? Math.round((vv.offsetTop || 0) + vv.height) : Math.round(window.innerHeight);
+  if (!h || !isFinite(h) || h < 200) return;
+  if (ph.getAttribute('data-fit') === String(h)) return;
+  ph.setAttribute('data-fit', String(h));
+  ph.style.height = h + 'px';
+}
+(function bindFitApp() {
+  try { fitApp(); } catch (e) { }
+  const vv = window.visualViewport;
+  if (vv) {
+    vv.addEventListener('resize', function () { try { fitApp(); } catch (e) { } });
+    vv.addEventListener('scroll', function () { try { fitApp(); } catch (e) { } });
+  }
+  window.addEventListener('resize', function () { try { fitApp(); } catch (e) { } });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { try { fitApp(); } catch (e) { } }, 260); });
+  window.addEventListener('pageshow', function () { setTimeout(function () { try { fitApp(); } catch (e) { } }, 60); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { try { fitApp(); } catch (e) { } }, 160); });
+  /* 兜底巡检：键盘收起的动画、WebView 不还原 dvh 都能被这一眼捞回来 */
+  setInterval(function () { try { fitApp(); } catch (e) { } }, 600);
+})();
+window.fitApp = fitApp;
+
 /* 键盘遮挡高度：两套算法取小的那个，既不会把回复栏顶到半空，也不会钻到键盘下 */
 /* iOS 键盘弹起会把整个 webview 往上顶（layout 视口滚动），页面跟着上移就会
    「栏在上面、下面一大片空」；这里把窗口滚动按回 0，页面始终贴住容器 */
@@ -9969,8 +10002,9 @@ function xpBarReset() {
       if (ae && ae.tagName === 'INPUT') { try { ae.blur(); } catch (e2) { } }
     } catch (e) { }
   };
-  setTimeout(back, 300);
-  setTimeout(back, 620);
+  setTimeout(function () { back(); try { fitApp(); } catch (e) { } }, 300);
+  setTimeout(function () { back(); try { fitApp(); } catch (e) { } }, 620);
+  setTimeout(function () { try { fitApp(); } catch (e) { } }, 1000);
 }
 /* ---------- 别人的主页（联系人主页） ---------- */
 /* 点头像 / 名字进对方主页：整站统一走这一处，别让「点卡片进帖子」抢先 */
