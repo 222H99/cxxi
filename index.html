@@ -3566,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v235';
+const APP_VER = 'v236';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9617,6 +9617,24 @@ function fitApp() {
   ph.style.height = h + 'px';
 }
 fitApp._full = Math.round(window.innerHeight) || 0;
+/* 皮肤（美化 CSS）常给 .app / .page 加底部内边距，回复条会被顶到半空中，下面留一条空白。
+   这里把帖子页的箱体补齐到 app 的真实底边，并把它自身的内边距清零——条就天然贴在真正的最底边 */
+function fixPostBox() {
+  const app = document.querySelector('.app');
+  const pg = document.getElementById('pagePost');
+  if (!app || !pg || !pg.classList.contains('show')) return;
+  let pad = 0, n = pg.parentElement, guard = 0;
+  while (n && n !== document.documentElement && guard++ < 8) {
+    pad += parseFloat(getComputedStyle(n).paddingBottom) || 0;
+    n = n.parentElement;
+  }
+  pad = Math.round(pad);
+  if (pad > 0) pg.style.setProperty('bottom', (-pad) + 'px', 'important');
+  else pg.style.removeProperty('bottom');
+  const own = parseFloat(getComputedStyle(pg).paddingBottom) || 0;
+  if (own > 0.5) pg.style.setProperty('padding-bottom', '0px', 'important');
+  else pg.style.removeProperty('padding-bottom');
+}
 (function bindFitApp() {
   try { fitApp(); } catch (e) { }
   const vv = window.visualViewport;
@@ -9744,7 +9762,10 @@ function openPostPage(pid) {
   renderPostPage(pid);
   openPage('pagePost');
   bindPostKb();
+  try { fixPostBox(); } catch (e) { }
   setTimeout(function () { const i = $('#xpInput'); if (i) i.classList.add('show'); lockWinScroll(); }, 30);
+  setTimeout(function () { try { fixPostBox(); } catch (e) { } }, 140);
+  setTimeout(function () { try { fixPostBox(); } catch (e) { } }, 400);
   setTimeout(lockWinScroll, 200);
   setTimeout(lockWinScroll, 420);
 }
@@ -9800,6 +9821,7 @@ function bindPostKb() {
   const apply = function (quiet) {
     const el = document.getElementById('xpInput');
     if (!el) return;
+    try { fixPostBox(); } catch (e) { }
     const appB = appBottom();
     const visBottom = Math.round((vv.offsetTop || 0) + vv.height);
     const openNow = (appB - visBottom) > 80;
