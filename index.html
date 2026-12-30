@@ -3538,7 +3538,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v223';
+const APP_VER = 'v224';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9731,8 +9731,12 @@ function bindPostKb() {
     const pg = document.getElementById('pagePost');
     const onPost = !!(pg && pg.classList.contains('show'));
     const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
-    /* 不在帖子页 / 回复框没焦点：只把自己的抬升清掉，绝不改写聊天页在用的 kb-on 和 --kb-h */
-    if (!onPost || !focused) {
+    /* 只看「回复条是不是真的露出来了」，不再依赖 activeElement：
+       有的 WebView 键盘弹起后焦点会落到 body 上，之前一失焦就整段跳过，bar 就永远不抬 */
+    const barRect = el.getBoundingClientRect();
+    const shown = !!(el.offsetParent !== null && barRect.height > 20);
+    /* 不在帖子页 / 回复条没显示：只把自己的抬升清掉，绝不改写聊天页在用的 kb-on 和 --kb-h */
+    if (!onPost || !shown) {
       if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
       return;
     }
@@ -13912,7 +13916,8 @@ init();
       const lift=getComputedStyle(document.documentElement).getPropertyValue('--xp-lift').trim()||'0';
       const ae=document.activeElement?document.activeElement.tagName:'-';
       const onPost=document.getElementById('pagePost')&&document.getElementById('pagePost').classList.contains('show')?'1':'0';
-      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' p'+onPost+' sy'+Math.round(scrollY);
+      const barShown=document.getElementById('xpInput')&&document.getElementById('xpInput').offsetParent!==null?'1':'0';
+      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' p'+onPost+' s'+barShown+' sy'+Math.round(scrollY);
     }catch(e){ d.textContent='dbg err '+e.message; }
   }
   setInterval(fmt,300); fmt();
