@@ -44,13 +44,17 @@ body{
   font-size:16px;line-height:1.45;
   -webkit-font-smoothing:antialiased;
   overscroll-behavior:none;
+  /* 整页钉死：只让里面的列表自己滚。不钉的话 iOS 会拿整个网页去「平移」，
+     评论一多（内容高度够滚了）就会把页面推歪、回复条跑到半空 */
+  position:fixed;left:0;right:0;top:0;bottom:0;overflow:hidden;width:100%;
 }
+html{height:100%;overflow:hidden}
 button{font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;font-size:inherit}
 input,textarea{font-family:inherit;color:inherit}
 img{display:block}
 
 /* ============ 手机外框（桌面居中展示） ============ */
-.phone{height:100%;min-height:0;display:flex;justify-content:center;align-items:stretch}
+.phone{height:100%;min-height:0;overflow:hidden;display:flex;justify-content:center;align-items:stretch}
 @supports (height:100dvh){.phone{height:100dvh}}
 .app{
   position:relative;width:100%;max-width:480px;height:100%;
@@ -515,7 +519,7 @@ body,html{-webkit-tap-highlight-color:transparent}
 }
 .page.show{transform:none;pointer-events:auto;visibility:visible}
 .page .nav{background:var(--nav-bg);border-bottom:.5px solid var(--line)}
-.page-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 0 calc(18px + var(--safe-b));background:#F2F2F2}
+.page-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 0 calc(18px + var(--safe-b));background:#F2F2F2}
 .page-foot{
   flex:0 0 auto;display:flex;gap:10px;padding:10px 14px calc(10px + var(--safe-b));
   background:#fff;border-top:.5px solid var(--line);
@@ -3536,7 +3540,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v218';
+const APP_VER = 'v219';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
