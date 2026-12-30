@@ -3566,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v239';
+const APP_VER = 'v240';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7273,6 +7273,7 @@ function colorRow(label, key, val) {
 /* =========================================================
    14b. 美化：气泡 CSS + 全局美化串
    ========================================================= */
+var XP_GLOBAL_CHROME = /#tabbar|\.tabbar\b|\.tv-body|\.tabview|\.sec\b|\.cell\b|\.me-card|\.searchbar|\.swipe\b|\.chat-item\b|#tabMe|#tabContacts|#tabDiscover|#pageUser|#tabChat|#fdNotif|\.pin-bar/;
 function scopeBubbleCss(raw) {
   const txt = String(raw || '');
   if (!txt.trim()) return '';
@@ -7293,7 +7294,12 @@ function scopeBubbleCss(raw) {
       }
       if (sel.indexOf('#vChat') >= 0) return sel;
       sel = sel.replace(/\.bubble\b/g, '.bubble').replace(/\.msg\b/g, '.msg').replace(/\.avatar\b/g, '.avatar');
-      if (/^(html|body|:root)/.test(sel)) return sel;
+      if (/^(html|body|:root)/.test(sel)) {
+        /* 首页元素（底栏/列表/搜索/卡片）由站点自己管：窗口层 CSS 里这些规则一律丢掉，
+           否则会出现「夜间生效、白天不生效」——因为带 html[data-skin] 的规则被跳过前缀、没带的全被加了 #vChat 前缀 */
+        if (XP_GLOBAL_CHROME.test(sel) && sel.indexOf('#vChat') < 0) return '';
+        return sel;
+      }
       return '#vChat ' + sel;
     }).filter(Boolean);
     if (sels.length && body) out.push(sels.join(',') + '{' + body + '}');
