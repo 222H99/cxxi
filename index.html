@@ -3536,7 +3536,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v217';
+const APP_VER = 'v218';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9640,15 +9640,14 @@ function bindKbState() {
     document.documentElement.style.setProperty('--kb-h', (kb > 40 ? kb : 0) + 'px');
     const bar = document.getElementById('inputbar');
     const visBottom = (vv.offsetTop || 0) + vv.height;
-    if (bar && focused) {
-      const over = Math.round(bar.getBoundingClientRect().bottom - visBottom);
-      if (Math.abs(over) > 1) {
-        lift = Math.max(0, Math.min(Math.round(window.innerHeight * 0.8), lift + over));
-        document.documentElement.style.setProperty('--kb-lift', lift + 'px');
-      }
-    } else if (lift !== 0) {
-      lift = 0;
-      document.documentElement.style.setProperty('--kb-lift', '0px');
+    /* 同样纯算：容器被盖住多少就抬多少，清零也一口气清掉，不留残值 */
+    const phEl2 = document.querySelector('.phone');
+    const appB = phEl2 ? Math.round(phEl2.getBoundingClientRect().bottom) : Math.round(window.innerHeight);
+    const cov = appB - visBottom;
+    const want2 = (bar && focused && cov > 20) ? Math.min(Math.round(window.innerHeight * 0.85), cov) : 0;
+    if (want2 !== lift) {
+      lift = want2;
+      document.documentElement.style.setProperty('--kb-lift', lift + 'px');
     }
   };
   setInterval(function () { try { apply(); } catch (e) { } }, 450);
@@ -9728,9 +9727,14 @@ function bindPostKb() {
     }
     document.body.classList.add('kb-on');
     const visBottom = (vv.offsetTop || 0) + vv.height;
-    const over = Math.round(el.getBoundingClientRect().bottom - visBottom);
-    if (Math.abs(over) > 1) {
-      lift = Math.max(0, Math.min(Math.round(window.innerHeight * 0.8), lift + over));
+    /* 关键：抬多少每次都用「容器被键盘盖住多少」重新算出来，绝不在旧值上累加。
+       累加式一旦某次多抬了一点，就会永远停在半空（用户看到的「栏悬在中间、下面一片白」就是它） */
+    const phEl = document.querySelector('.phone');
+    const appBottom = phEl ? Math.round(phEl.getBoundingClientRect().bottom) : Math.round(window.innerHeight);
+    const covered = appBottom - visBottom;
+    const want = covered > 20 ? Math.min(Math.round(window.innerHeight * 0.85), covered) : 0;
+    if (want !== lift) {
+      lift = want;
       document.documentElement.style.setProperty('--xp-lift', lift + 'px');
     }
     if (quiet !== true) {
