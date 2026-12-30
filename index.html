@@ -3481,7 +3481,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v192';
+const APP_VER = 'v193';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3683,7 +3683,7 @@ const DEFAULT_SETTINGS = {
   patRate: 5, joinRate: 5, joinCount: 2,
   stickerRate: 5, redRate: 5, surveyRate: 5, callRate: 5, rejectRate: 5,   surveyFastSec: 6, surveySlowSec: 15, surveyPick: 0,
   chatRad: 6, chatFont: 16, avaSize: 40, bubbleShape: 'round', bubbleCss: '', chatCss: '', uiCss: '', beautyPresets: [],
-  fontAsset: null, fontName: '',
+  fontAsset: null, fontName: '', fontCss: '',
   myPats: ['拍了拍{ta}'],
   notify: true, sysNotify: false, autoStatus: true, dayAuto: true, dayFastMin: 5, daySlowMin: 20,
   groupNames: { personal: '个人', group: '群聊' }, groupDel: {},
@@ -7171,13 +7171,20 @@ async function applyFontFace() {
   if (!st) { st = document.createElement('style'); st.id = 'userFontFace'; document.head.appendChild(st); }
   if (!ap) { ap = document.createElement('style'); ap.id = 'userFontApply'; document.head.appendChild(ap); }
   const id = S.settings.fontAsset;
-  if (!id) { st.textContent = ''; ap.textContent = ''; return; }
+  if (!id) { st.textContent = ''; ap.textContent = ''; applyFontCss(); return; }
   let u = '';
   try { u = (await assetUrl(id)) || ''; } catch (e) { u = ''; }
-  if (!u) { st.textContent = ''; ap.textContent = ''; return; }
+  if (!u) { st.textContent = ''; ap.textContent = ''; applyFontCss(); return; }
   _fontUrl = u;
   st.textContent = "@font-face{font-family:'cxxiUF';src:url('" + u + "');font-style:normal;font-display:swap}";
   ap.textContent = "body,body *,button,input,textarea,select{font-family:'cxxiUF',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif !important;font-synthesis:none !important;letter-spacing:0 !important}";
+  applyFontCss();
+}
+/* 字体 CSS：美化页「字体」一栏粘贴/导入的 CSS，和全局层一样整站生效 */
+function applyFontCss() {
+  let fs = document.getElementById('userFontCss');
+  if (!fs) { fs = document.createElement('style'); fs.id = 'userFontCss'; document.head.appendChild(fs); }
+  fs.textContent = cleanGlobalCss(S.settings.fontCss || '');
 }
 function importFontFile() {
   const inp = document.createElement('input');
@@ -7295,12 +7302,9 @@ function renderBeautyPage() {
     '<div class="note">整站生效：会话列表、发现页、我页、顶底栏都在这改；写 <b>:root{--accent:#xxx}</b> 换主题色。能导入文件。</div></div>' +
     '<div class="sec-title">字体</div>' +
     '<div class="sec" style="margin-top:8px;padding:12px">' +
-    '<div class="note" id="fontNow" style="margin:0 0 10px">' + (s.fontAsset ? ('当前：<b>' + esc(s.fontName || '自定义字体') + '</b>') : '当前：系统默认字体') + '</div>' +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-    '<button class="btn ghost" id="fontPick" style="flex:1">导入字体文件</button>' +
-    '<button class="btn ghost" id="fontClear" style="flex:0 0 96px">恢复默认</button>' +
-    '</div>' +
-    '<div class="note">支持 <b>.ttf / .otf / .woff / .woff2</b>，文件存在本机、整站生效，换手机不影响原来的聊天数据。只调字号或局部换字体，还在上面「全局」里写 CSS。</div></div>' +
+    ta('fontCssIn', s.fontCss, "/* 字体 CSS，整站生效 */\n@font-face{font-family:'MyFont';src:url('https://…/x.woff2') format('woff2')}\nbody,body *{font-family:'MyFont',-apple-system,'PingFang SC',sans-serif!important}") + row('font') +
+    '<div class="note">写 <b>@font-face</b> + <b>font-family</b> 就能换整站字体；可粘贴，也可导入 <b>.css / .txt</b>（字体文件先放网上拿到直链再写进 CSS）。' + (s.fontAsset ? '<br>本机还存着一份字体文件 <b>' + esc(s.fontName || '自定义字体') + '</b>，' : '') + '</div>' +
+    (s.fontAsset ? '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="fontClear" style="flex:0 0 120px">删掉字体文件</button></div>' : '') + '</div>' +
     '<div class="sec-title">外观串 · 颜色与尺寸</div>' +
     '<div class="sec" style="margin-top:8px;padding:12px">' +
     '<textarea id="beautyStr" spellcheck="false" placeholder="主题色 / 两种气泡色 / 页面底色 / 圆角 / 字号 打包成一段" style="width:100%;min-height:76px;border:0;outline:none;resize:vertical;background:transparent;font-size:12.5px;line-height:1.5;font-family:ui-monospace,Menlo,monospace;color:var(--text)"></textarea>' +
@@ -7330,8 +7334,8 @@ function renderBeautyPage() {
   bind3('bub', 'bubCssIn', 'bubbleCss', function () { renderChatAll(true); });
   bind3('chat', 'chatCssIn', 'chatCss', function () { renderChatAll(true); });
   bind3('ui', 'uiCssIn', 'uiCss', function () { applySkin(); });
-  const fp = $('#fontPick'), fc = $('#fontClear');
-  if (fp) fp.onclick = importFontFile;
+  bind3('font', 'fontCssIn', 'fontCss', function () { applyFontFace(); });
+  const fc = $('#fontClear');
   if (fc) fc.onclick = clearFontFile;
 
   $('#beautyExport').onclick = () => {
