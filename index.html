@@ -3566,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v237';
+const APP_VER = 'v238';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -14130,10 +14130,11 @@ init();
     if (!navMid) return;
     var real = navMid.querySelector('#navAva');
     var btn = navMid.querySelector('.js-nav-ava-hit');
-    var cs = null, w = 0, h = 0, bg = '';
+    var cs = null;
     try { cs = getComputedStyle(navMid, '::before'); } catch (e) { }
-    if (cs) { w = parseFloat(cs.width) || 0; h = parseFloat(cs.height) || 0; bg = cs.backgroundImage || ''; }
-    var hasPseudo = w > 8 && h > 8 && (bg.indexOf('url(') >= 0 || bg.indexOf('gradient') >= 0);
+    var pw = cs ? (parseFloat(cs.width) || 0) : 0;
+    var ph = cs ? (parseFloat(cs.height) || 0) : 0;
+    var hasPseudo = !!(cs && pw > 8 && ph > 8 && cs.content && cs.content !== 'none' && cs.content !== 'normal');
     if (!hasPseudo && !real) { if (btn) btn.style.display = 'none'; return; }
     if (!btn) {
       btn = document.createElement('button');
@@ -14143,11 +14144,27 @@ init();
       navMid.appendChild(btn);
       bindHit(btn);
     }
-    var ww = Math.max(w || 34, 34) + 10, hh = Math.max(h || 34, 34) + 10;
-    btn.style.cssText = 'position:absolute;left:-5px;top:50%;transform:translateY(-50%);' +
-      'width:' + ww + 'px;height:' + hh + 'px;margin:0;padding:0;border:0;background:transparent;' +
-      'border-radius:50%;z-index:9;pointer-events:auto;-webkit-tap-highlight-color:transparent;';
-    btn.style.display = 'block';
+    /* 关键：不要再自己猜位置。直接把皮肤画头像那个伪元素的定位照抄过来，
+       两者是同一个父元素的定位子元素，所以能逐像素重合，不管皮肤把头像放在左右哪边 */
+    if (hasPseudo) {
+      var pos = (cs.position && cs.position !== 'static') ? cs.position : 'absolute';
+      btn.style.cssText = 'position:' + pos + ';' +
+        'left:' + cs.left + ';right:' + cs.right + ';top:' + cs.top + ';bottom:' + cs.bottom + ';' +
+        'width:' + cs.width + ';height:' + cs.height + ';min-width:0;min-height:0;max-width:none;max-height:none;' +
+        'margin:' + cs.margin + ';transform:' + cs.transform + ';box-sizing:' + cs.boxSizing + ';' +
+        'border:0;padding:0;background:transparent;' +
+        'border-radius:' + (cs.borderRadius || '50%') + ';' +
+        'z-index:' + ((parseInt(cs.zIndex, 10) || 0) + 2) + ';' +
+        'display:block;pointer-events:auto;-webkit-tap-highlight-color:transparent;';
+    } else {
+      var nr = navMid.getBoundingClientRect(), ir = real.getBoundingClientRect();
+      var ww = Math.max(34, Math.round(ir.width) + 10), hh = Math.max(34, Math.round(ir.height) + 10);
+      btn.style.cssText = 'position:absolute;left:' + Math.round(ir.left - nr.left - (ww - ir.width) / 2) + 'px;' +
+        'top:' + Math.round(ir.top - nr.top - (hh - ir.height) / 2) + 'px;' +
+        'width:' + ww + 'px;height:' + hh + 'px;' +
+        'margin:0;padding:0;border:0;background:transparent;border-radius:50%;' +
+        'z-index:9;display:block;pointer-events:auto;-webkit-tap-highlight-color:transparent;';
+    }
   }
 
   setInterval(function () { try { hot(); } catch (e) { } }, 700);
