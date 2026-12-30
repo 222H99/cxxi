@@ -1295,7 +1295,8 @@ html,body,.app,.app *{-webkit-user-select:none !important;user-select:none !impo
 /* 回信小弹窗（回信时弹出来写，键盘弹起时整块跟着抬到键盘上方） */
 .lnpop{position:fixed;left:0;right:0;top:0;bottom:0;z-index:150;display:none}
 .lnpop.open{display:block}
-.lnpop-bd{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(18,20,24,.22)}
+.lnpop-bd{position:absolute;left:0;right:0;top:0;bottom:0;background:none;background-color:transparent;
+  backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1}
 .lnpop-card{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--kbd,0px) + 14px);
   width:min(92vw,380px);background:#fff;border-radius:20px;padding:13px 13px 11px;
   box-shadow:0 20px 54px rgba(0,0,0,.22),0 2px 8px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:10px;
@@ -3536,7 +3537,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v214';
+const APP_VER = 'v215';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
