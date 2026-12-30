@@ -1,5 +1,5 @@
 /* cxxi PWA v54：页面走「网络优先 + 3 秒兜底缓存」，保证打开就是最新版 */
-const VER='v228';
+const VER='v229';
 const SHELL = ['./manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
@@ -38,19 +38,23 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  /* 页面：网络优先，3 秒没回就用缓存 */
+  /* 页面：有缓存就先秒开（缓存立刻给，后台再拉最新写回缓存），没缓存才走网络 */
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const cache = await caches.open(VER);
-      const net = fetch(req, { cache: 'no-store' }).then(r => {
+      const cached = await cache.match('./index.html');
+      const netP = fetch(req, { cache: 'no-store' }).then(r => {
         if (r && r.ok) cache.put('./index.html', r.clone());
         return r;
       }).catch(() => null);
-      const timeout = new Promise(r => setTimeout(() => r(null), 5500));
-      const quick = await Promise.race([net, timeout]);
+      if (cached) {
+        e.waitUntil(netP.then(() => {}).catch(() => {}));
+        return cached;               /* 秒开 */
+      }
+      const timeout = new Promise(r => setTimeout(() => r(null), 3000));
+      const quick = await Promise.race([netP, timeout]);
       if (quick) return quick;
-      const cached = await cache.match('./index.html');
-      return cached || (await net) || new Response('离线中', { status: 503 });
+      return (await netP) || new Response('离线中', { status: 503 });
     })());
     return;
   }
