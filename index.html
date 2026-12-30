@@ -3500,7 +3500,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v211';
+const APP_VER = 'v212';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9474,6 +9474,7 @@ function setCmtTarget(pid, cid) {
   const p = postById(pid);
   const c = p ? findCmt(p.comments, cid) : null;
   S.ui.cmtTarget = cid ? { pid: pid, cid: cid } : null;
+  S.ui.cmtAt = cid ? Date.now() : 0;
   const box = $('#xpInput'), inp = $('#xpText');
   /* 进来先清一次抬升：上一次的 --kb-h 残留会把回复栏顶到半空、下面留一大片白 */
   try {
@@ -9489,6 +9490,25 @@ function setCmtTarget(pid, cid) {
   }
 }
 $('#xpText') && ($('#xpText').placeholder = '发布你的回复');
+/* 直接点底部输入框 = 发新评论；只有点某条评论的「回复」才是回信 */
+(function () {
+  const inp = $('#xpText');
+  if (!inp) return;
+  const backToNew = function () {
+    if (!S.ui.cmtTarget) return;
+    S.ui.cmtTarget = null;
+    S.ui.cmtAt = 0;
+    inp.placeholder = '发布你的回复';
+  };
+  inp.addEventListener('pointerdown', function () {
+    if (S.ui.cmtAt && Date.now() - S.ui.cmtAt < 500) return;   /* 刚点回复进来的，别清 */
+    backToNew();
+  }, true);
+  inp.addEventListener('focus', function () {
+    if (S.ui.cmtAt && Date.now() - S.ui.cmtAt < 500) return;
+    backToNew();
+  });
+})();
 /* 整站不跟着键盘滑动：iOS 聚焦回复框时会把整个页面顶上去，这里拉回原位 */
 (function () {
   let fixing = false;
@@ -9857,13 +9877,30 @@ async function sendPostComment() {
   if (inp) inp.placeholder = '发布你的回复';
   await saveFeed();
   renderPostPage(S.ui.postId); renderFeed();
-  /* 发完就收：收起回复栏、让输入框失焦，别留一条悬在半空的栏 + 下面一大片白 */
-  try { inp.blur(); } catch (e) { }
+  /* 发完就回到「写信」状态：键盘收掉、输入栏落回底部、占位恢复，
+     下次再点某条评论的「回复」才是回信，不会一直挂在回信模式 */
+  try {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body) { try { ae.blur(); } catch (e) { } }
+    /* iOS 上单纯 blur 常常收不掉键盘：先置只读再失焦，这是最稳的一招 */
+    inp.readOnly = true;
+    setTimeout(function () { inp.readOnly = false; }, 60);
+    inp.blur();
+  } catch (e) { }
   const _box = $('#xpInput');
-  if (_box) _box.classList.remove('show');
+  if (_box) { _box.classList.remove('show'); _box.style.bottom = ''; }
+  S.ui.cmtTarget = null;
+  inp.placeholder = '发布你的回复';
   document.documentElement.style.setProperty('--kb-h', '0px');
   document.documentElement.style.setProperty('--xp-lift', '0px');
+  document.documentElement.style.setProperty('--kb-lift', '0px');
   document.body.classList.remove('kb-on');
+  /* 两拍之后再归位一次：键盘收起动画结束后位置才不会停在半空 */
+  setTimeout(function () {
+    document.documentElement.style.setProperty('--xp-lift', '0px');
+    if (_box) { _box.style.bottom = ''; }
+    try { if (document.activeElement === inp) inp.blur(); } catch (e) { }
+  }, 320);
   /* 滚到最新那条，让人看见自己刚回的内容 */
   setTimeout(function () {
     try { const b = $('#postBody'); if (b) b.scrollTop = b.scrollHeight; } catch (e) { }
