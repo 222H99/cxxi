@@ -3568,7 +3568,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v226';
+const APP_VER = 'v227';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9766,7 +9766,7 @@ function bindPostKb() {
     const barRect = el.getBoundingClientRect();
     const shown = !!(el.offsetParent !== null && barRect.height > 20);
     /* 不在帖子页 / 回复条没显示：只把自己的抬升清掉，绝不改写聊天页在用的 kb-on 和 --kb-h */
-    if (!onPost || !shown) {
+    if (!shown) {
       if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
       return;
     }
@@ -9782,7 +9782,11 @@ function bindPostKb() {
     const diff = Math.round(r.bottom - target);
     if (Math.abs(diff) > 6) {
       let want = lift + diff;
-      want = Math.max(0, Math.min(Math.round(window.innerHeight * 0.9), want));
+      /* 上限按「容器高度」算，不按 innerHeight：容器比 innerHeight 高时（网页视口被键盘压过），
+         用 innerHeight 会算出一个比实际需要小的上限，栏就差那么几十像素挂在键盘上面 */
+      let capH = window.innerHeight;
+      try { const ph = document.querySelector('.phone'); if (ph) capH = ph.getBoundingClientRect().height; } catch (e) { }
+      want = Math.max(0, Math.min(Math.round(capH * 0.92), want));
       if (want !== lift) {
         lift = want;
         document.documentElement.style.setProperty('--xp-lift', lift + 'px');
@@ -13945,9 +13949,9 @@ init();
       const vt=vv?Math.round(vv.offsetTop):0, vh=vv?Math.round(vv.height):0;
       const lift=getComputedStyle(document.documentElement).getPropertyValue('--xp-lift').trim()||'0';
       const ae=document.activeElement?document.activeElement.tagName:'-';
-      const onPost=document.getElementById('pagePost')&&document.getElementById('pagePost').classList.contains('show')?'1':'0';
+      const onPost=(typeof pageStack!=='undefined'&&pageStack.length)?pageStack[pageStack.length-1].id.replace('page',''):'--';
       const barShown=document.getElementById('xpInput')&&document.getElementById('xpInput').offsetParent!==null?'1':'0';
-      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' p'+onPost+' s'+barShown+' sy'+Math.round(scrollY);
+      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' pg'+onPost+' s'+barShown+' sy'+Math.round(scrollY);
     }catch(e){ d.textContent='dbg err '+e.message; }
   }
   setInterval(fmt,300); fmt();
