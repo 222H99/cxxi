@@ -3569,7 +3569,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v232';
+const APP_VER = 'v233';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9826,6 +9826,19 @@ function bindPostKb() {
     lockWinScroll();
     const r0 = el.getBoundingClientRect();
     if (el.offsetParent === null || r0.height < 20) { return; }   /* 条没露出来，不参与定位 */
+    /* 页面自己被加了底部内边距（皮肤常见做法）时，条按布局只能停在底部上方一截：
+       用位移硬压下去会在条上面留出一条空白，所以先把这层内边距清零，让它天然落到底边 */
+    try {
+      const pgEl = document.getElementById('pagePost');
+      if (pgEl && !pgEl.dataset.xpPadZero) {
+        const pgB = Math.round(pgEl.getBoundingClientRect().bottom);
+        const layoutB = Math.round(r0.bottom + curShift());
+        if (pgB - layoutB > 8) {
+          pgEl.dataset.xpPadZero = '1';
+          pgEl.style.setProperty('padding-bottom', '0px', 'important');
+        }
+      }
+    } catch (e) { }
     document.body.classList.add('kb-on');
     if (!openNow) { alignTo(appB); return; }                      /* 键盘没开：贴页面底部就好 */
     alignTo(Math.round(visBottom - (window.scrollY || 0)));       /* 键盘开着：贴键盘上沿 */
@@ -14017,7 +14030,8 @@ init();
       const ae=document.activeElement?document.activeElement.tagName:'-';
       const onPost=(typeof pageStack!=='undefined'&&pageStack.length)?pageStack[pageStack.length-1].id.replace('page',''):'--';
       const barShown=document.getElementById('xpInput')&&document.getElementById('xpInput').offsetParent!==null?'1':'0';
-      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' pg'+onPost+' s'+barShown+' sy'+Math.round(scrollY);
+      const pgB=(document.getElementById('pagePost')?Math.round(document.getElementById('pagePost').getBoundingClientRect().bottom):0);
+      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' pg'+onPost+' pgb'+pgB+' s'+barShown+' sy'+Math.round(scrollY);
     }catch(e){ d.textContent='dbg err '+e.message; }
   }
   setInterval(fmt,300); fmt();
