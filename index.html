@@ -3566,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v236';
+const APP_VER = 'v237';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -14031,6 +14031,106 @@ async function init() {
 }
 init();
 
+</script>
+
+<script>
+/* ── 顶栏头像：点一下从相册选图 / 长按恢复默认 ── */
+(function () {
+  var KEY = 'cxxi_nav_ava_v1';
+  function setAva(url) {
+    document.documentElement.style.setProperty('--nav-ava', 'url("' + url + '")');
+  }
+  try { var saved = localStorage.getItem(KEY); if (saved) setAva(saved); } catch (e) { }
+
+  var inp = null;
+  function pick() {
+    if (!inp) {
+      inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'navAvaInput';
+      inp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;';
+      inp.addEventListener('change', onPick);
+      document.body.appendChild(inp);
+    }
+    try { inp.value = ''; } catch (e) { }
+    inp.click();
+  }
+  function onPick(e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var s = Math.min(im.width, im.height);
+          var c = document.createElement('canvas');
+          c.width = 200; c.height = 200;
+          var g = c.getContext('2d');
+          g.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 200, 200);
+          var d = c.toDataURL('image/jpeg', 0.86);
+          try { localStorage.setItem(KEY, d); } catch (err) { }
+          setAva(d);
+          try { toast('顶栏头像已更新，长按头像可恢复默认', 2200); } catch (err) { }
+        } catch (err) { }
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(f);
+  }
+  function resetAva() {
+    try { localStorage.removeItem(KEY); } catch (e) { }
+    document.documentElement.style.removeProperty('--nav-ava');
+    try { toast('顶栏头像已恢复默认', 1800); } catch (e) { }
+  }
+
+  var pressTimer = null, suppressClick = false;
+
+  function bindHit(btn) {
+    btn.addEventListener('pointerdown', function (ev) {
+      ev.stopPropagation();
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function () { suppressClick = true; resetAva(); }, 900);
+    }, true);
+    btn.addEventListener('pointerup', function () { clearTimeout(pressTimer); }, true);
+    btn.addEventListener('pointercancel', function () { clearTimeout(pressTimer); }, true);
+    btn.addEventListener('pointerleave', function () { clearTimeout(pressTimer); }, true);
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation(); ev.preventDefault();
+      if (suppressClick) { suppressClick = false; return; }
+      pick();
+    }, true);
+  }
+
+  function hot() {
+    var navMid = document.querySelector('#vChat > .nav > .nav-mid');
+    if (!navMid) return;
+    var real = navMid.querySelector('#navAva');
+    var btn = navMid.querySelector('.js-nav-ava-hit');
+    var cs = null, w = 0, h = 0, bg = '';
+    try { cs = getComputedStyle(navMid, '::before'); } catch (e) { }
+    if (cs) { w = parseFloat(cs.width) || 0; h = parseFloat(cs.height) || 0; bg = cs.backgroundImage || ''; }
+    var hasPseudo = w > 8 && h > 8 && (bg.indexOf('url(') >= 0 || bg.indexOf('gradient') >= 0);
+    if (!hasPseudo && !real) { if (btn) btn.style.display = 'none'; return; }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'js-nav-ava-hit';
+      btn.setAttribute('aria-label', '更换顶栏头像');
+      navMid.appendChild(btn);
+      bindHit(btn);
+    }
+    var ww = Math.max(w || 34, 34) + 10, hh = Math.max(h || 34, 34) + 10;
+    btn.style.cssText = 'position:absolute;left:-5px;top:50%;transform:translateY(-50%);' +
+      'width:' + ww + 'px;height:' + hh + 'px;margin:0;padding:0;border:0;background:transparent;' +
+      'border-radius:50%;z-index:9;pointer-events:auto;-webkit-tap-highlight-color:transparent;';
+    btn.style.display = 'block';
+  }
+
+  setInterval(function () { try { hot(); } catch (e) { } }, 700);
+  document.addEventListener('click', function () { setTimeout(hot, 80); }, true);
+  document.addEventListener('touchstart', function () { setTimeout(hot, 80); }, { capture: true, passive: true });
+  hot();
+})();
 </script>
 
 </body>
