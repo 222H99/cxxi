@@ -3481,7 +3481,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v193';
+const APP_VER = 'v194';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7243,7 +7243,7 @@ function importCssFile(cb) {
     try {
       const t = await f.text();
       if (!String(t || '').trim()) return toast('这个文件是空的');
-      cb(String(t).slice(0, 40000));
+      cb(String(t).slice(0, 120000));
     } catch (e) { toast('读不出这个文件，换个 .css 或 .txt 试试'); }
   };
   inp.click();
@@ -7274,7 +7274,7 @@ function applyBeautyBundle(txt) {
   });
   if (o.rad != null && o.rad !== '') S.settings.chatRad = clamp(Number(o.rad) || 0, 0, 24);
   if (o.font != null && o.font !== '') S.settings.chatFont = clamp(Number(o.font) || 16, 12, 22);
-  if (typeof o.css === 'string') S.settings.bubbleCss = String(o.css).slice(0, 20000);
+  if (typeof o.css === 'string') S.settings.bubbleCss = String(o.css).slice(0, 120000);
   return true;
 }
 function renderBeautyPage() {
@@ -7316,7 +7316,7 @@ function renderBeautyPage() {
 
   const bind3 = (pfx, taId, key, extra) => {
     $('#' + pfx + 'Apply').onclick = async () => {
-      S.settings[key] = String($('#' + taId).value || '').slice(0, 40000);
+      S.settings[key] = String($('#' + taId).value || '').slice(0, 120000);
       await persistSettings(); applyBeautyCss(); if (extra) extra();
       toast(S.settings[key] ? '已生效' : '已清空');
     };
@@ -7326,7 +7326,7 @@ function renderBeautyPage() {
     };
     $('#' + pfx + 'Pick').onclick = () => importCssFile(async function (t) {
       $('#' + taId).value = t;
-      S.settings[key] = t.slice(0, 40000);
+      S.settings[key] = t.slice(0, 120000);
       await persistSettings(); applyBeautyCss(); if (extra) extra();
       toast('已导入并生效');
     });
@@ -7340,7 +7340,7 @@ function renderBeautyPage() {
 
   $('#beautyExport').onclick = () => {
     const d = String($('#bubCssIn').value || '').trim();
-    if (d) S.settings.bubbleCss = d.slice(0, 40000);
+    if (d) S.settings.bubbleCss = d.slice(0, 120000);
     $('#beautyStr').value = beautyBundle();
     toast('已导出，复制这段发给别人就行');
   };
@@ -7421,7 +7421,7 @@ async function applyStyle(st) {
   ['accent', 'myBubble', 'taBubble', 'bgColor', 'navBg'].forEach(function (key) { if (st[key]) k[key] = st[key]; });
   if (st.rad != null) S.settings.chatRad = clamp(Number(st.rad) || 0, 0, 24);
   if (st.font != null) S.settings.chatFont = clamp(Number(st.font) || 16, 12, 22);
-  if (typeof st.css === 'string') S.settings.bubbleCss = st.css.slice(0, 20000);
+  if (typeof st.css === 'string') S.settings.bubbleCss = st.css.slice(0, 120000);
   await persistSettings(); applySkin(); applyBeautyCss(); renderChatAll(true); renderBeautyPage();
   toast('已套用「' + st.name + '」');
 }
