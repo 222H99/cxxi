@@ -1,5 +1,5 @@
 /* cxxi PWA v54：页面走「网络优先 + 3 秒兜底缓存」，保证打开就是最新版 */
-const VER='v219';
+const VER='v220';
 const SHELL = ['./manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

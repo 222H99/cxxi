@@ -2623,6 +2623,10 @@ https://example.com/2.mp3"></textarea>
     </div>
 
 
+
+    <!-- 临时调试读数（v220 排查用，下个版本删掉） -->
+    <div id="xpDbg" style="display:none;position:fixed;left:0;right:0;top:0;z-index:999;pointer-events:none;
+      font-size:11px;line-height:1.5;color:#666;text-align:center;background:rgba(255,255,255,.82);padding:2px 4px"></div>
     <!-- 回信小弹窗 -->
     <div class="lnpop" id="lnPop">
       <div class="lnpop-bd" id="lnPopBd"></div>
@@ -3540,7 +3544,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v219';
+const APP_VER = 'v220';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9694,6 +9698,26 @@ document.addEventListener('focusout', function (e) {
     }
   }, 120);
 });
+/* 临时：把量到的数字显示出来（v220 排查用，下版本删） */
+function xpDbg() {
+  const el = document.getElementById('xpDbg');
+  if (!el) return;
+  const pg = document.getElementById('pagePost');
+  const onPost = !!(pg && pg.classList.contains('show'));
+  const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
+  if (!onPost || !focused) { el.style.display = 'none'; return; }
+  const vv = window.visualViewport;
+  const ph = document.querySelector('.phone');
+  const ih = Math.round(window.innerHeight);
+  const vb = vv ? Math.round((vv.offsetTop || 0) + vv.height) : 0;
+  const appH = ph ? Math.round(ph.getBoundingClientRect().bottom) : 0;
+  const barB = Math.round((document.getElementById('xpInput') || el).getBoundingClientRect().bottom);
+  const lift = getComputedStyle(document.documentElement).getPropertyValue('--xp-lift').trim() || '0';
+  el.textContent = 'ih' + ih + ' vv' + vb + ' app' + appH + ' bar' + barB + ' lift' + lift;
+  el.style.display = 'block';
+}
+setInterval(function () { try { xpDbg(); } catch (e) { } }, 300);
+
 function openPostPage(pid) {
   /* 聊天窗口开着时先收起来，否则帖子页会被聊天页盖住，看起来像「点通知跳进了聊天」 */
   const vc = document.getElementById('vChat');
@@ -13879,6 +13903,74 @@ async function init() {
   }
 }
 init();
+</script>
+<script>
+/* 顶栏头像：装了「窗口」皮肤时，点聊天顶栏左侧头像区 = 从相册选图（只影响显示，不动会话数据）；长按恢复默认 */
+(function () {
+  var KEY = 'cxxi_nav_ava_v1', suppress = false, lp = 0;
+  function put(u) {
+    if (u) document.documentElement.style.setProperty('--nav-ava', 'url("' + u + '")');
+    else document.documentElement.style.removeProperty('--nav-ava');
+  }
+  try { put(localStorage.getItem(KEY) || ''); } catch (e) { }
+  function skinOn() {
+    try { return /--wx-navava|--ig-navava/.test(String(S.settings.chatCss || '')); }
+    catch (e) { return false; }
+  }
+  function hot(e) {
+    var v = document.getElementById('vChat');
+    if (!v || !v.classList.contains('show')) return false;
+    var mid = document.getElementById('navMid');
+    if (!mid) return false;
+    var r = mid.getBoundingClientRect();
+    if (!r.width) return false;
+    return (e.clientX >= r.left - 6 && e.clientX <= r.left + 46 && e.clientY >= r.top - 10 && e.clientY <= r.bottom + 10);
+  }
+  function pick() {
+    var f = document.createElement('input');
+    f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none';
+    document.body.appendChild(f);
+    f.onchange = function () {
+      var file = f.files && f.files[0];
+      if (!file) { f.remove(); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var N = 200, cv = document.createElement('canvas');
+          cv.width = N; cv.height = N;
+          var ctx = cv.getContext('2d'), r = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - r) / 2, (img.height - r) / 2, r, r, 0, 0, N, N);
+          var url = cv.toDataURL('image/jpeg', 0.86);
+          try { localStorage.setItem(KEY, url); } catch (e) { }
+          put(url); f.remove();
+          try { toast('顶栏头像已换'); } catch (e) { }
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    };
+    f.click();
+  }
+  document.addEventListener('click', function (e) {
+    if (suppress) { suppress = false; return; }
+    if (!hot(e)) return;
+    if (!skinOn()) return;
+    e.preventDefault(); e.stopPropagation();
+    pick();
+  }, true);
+  document.addEventListener('pointerdown', function (e) {
+    if (!hot(e) || !skinOn()) return;
+    lp = setTimeout(function () {
+      lp = 0; suppress = true;
+      try { localStorage.removeItem(KEY); } catch (e) { }
+      put('');
+      try { toast('顶栏头像已恢复默认'); } catch (e) { }
+    }, 900);
+  }, true);
+  document.addEventListener('pointerup', function () { if (lp) { clearTimeout(lp); lp = 0; } }, true);
+  document.addEventListener('pointercancel', function () { if (lp) { clearTimeout(lp); lp = 0; } }, true);
+})();
 </script>
 </body>
 </html>
