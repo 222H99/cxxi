@@ -3538,7 +3538,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v222';
+const APP_VER = 'v223';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9663,6 +9663,7 @@ function bindKbState() {
   setInterval(function () { try { apply(); } catch (e) { } }, 450);
   vv.addEventListener('resize', function () { kbSettle(apply); });
   vv.addEventListener('scroll', function () { kbSettle(apply); });
+  window.addEventListener('scroll', function () { try { apply(true); } catch (e) { } }, { passive: true });
   /* 发送、失焦、切页都把抬升清掉，避免键盘收起后回复栏还停在半空 */
   document.addEventListener('focusout', function (e) {
     if (e.target && e.target.id === 'xpText') {
@@ -9736,16 +9737,22 @@ function bindPostKb() {
       return;
     }
     document.body.classList.add('kb-on');
-    const visBottom = (vv.offsetTop || 0) + vv.height;
-    /* 关键：抬多少每次都用「容器被键盘盖住多少」重新算出来，绝不在旧值上累加。
-       累加式一旦某次多抬了一点，就会永远停在半空（用户看到的「栏悬在中间、下面一片白」就是它） */
-    const phEl = document.querySelector('.phone');
-    const appBottom = phEl ? Math.round(phEl.getBoundingClientRect().bottom) : Math.round(window.innerHeight);
-    const covered = appBottom - visBottom;
-    const want = covered > 20 ? Math.min(Math.round(window.innerHeight * 0.85), covered) : 0;
-    if (want !== lift) {
-      lift = want;
-      document.documentElement.style.setProperty('--xp-lift', lift + 'px');
+    /* 闭环自校正：目标是「回复栏底边正好落在可视区底边（＝键盘上沿）」。
+       量一次栏的底边，和可视区底边比，差多少就补多少，而不是猜键盘多高：
+       - iOS 把整页往上平移时，栏会被多顶上去 → 差为负，自动放下来
+       - 容器随键盘缩高时，差本来就是 0 → 不抬
+       多跑几轮（键盘动画 + 巡检）就收敛到贴合，不会停在半空 */
+    const r = el.getBoundingClientRect();
+    const vvBottom = Math.round((vv.offsetTop || 0) + vv.height);
+    const target = Math.round(vvBottom - (window.scrollY || 0));
+    const diff = Math.round(r.bottom - target);
+    if (Math.abs(diff) > 6) {
+      let want = lift + diff;
+      want = Math.max(0, Math.min(Math.round(window.innerHeight * 0.9), want));
+      if (want !== lift) {
+        lift = want;
+        document.documentElement.style.setProperty('--xp-lift', lift + 'px');
+      }
     }
     if (quiet !== true) {
       setTimeout(function () {
@@ -10012,6 +10019,8 @@ function xpBarReset() {
       document.documentElement.style.setProperty('--kb-h', '0px');
       document.body.classList.remove('kb-on');
       lockWinScroll();
+      /* iOS 弹键盘时常把整页顶上去，复位时连页面位移一起归零，否则栏会停在半空 */
+      try { window.scrollTo(0, 0); } catch (e3) { }
       const ae = document.activeElement;
       if (ae && ae.tagName === 'INPUT') { try { ae.blur(); } catch (e2) { } }
     } catch (e) { }
