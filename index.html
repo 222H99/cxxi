@@ -2620,9 +2620,6 @@ https://example.com/2.mp3"></textarea>
       </div>
     </div>
 
-
-    <div id="xpDbg" style="position:fixed;top:0;left:0;right:0;z-index:999;font:11px/1.35 -apple-system,sans-serif;color:#555;background:rgba(255,255,255,.86);padding:1px 4px;pointer-events:none;white-space:nowrap;overflow:hidden;text-align:center"></div>
-
     <!-- 回信小弹窗 -->
     <div class="lnpop" id="lnPop">
       <div class="lnpop-bd" id="lnPopBd"></div>
@@ -3569,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v233';
+const APP_VER = 'v235';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -14013,29 +14010,6 @@ async function init() {
 init();
 
 </script>
-<script>
-/* 临时：把量到的数字显示出来（v222 排查用，下版本删） */
-(function(){
-  const d=document.getElementById('xpDbg');
-  function fmt(){
-    try{
-      const ph=document.querySelector('.phone');
-      const app=ph?Math.round(ph.getBoundingClientRect().bottom):0;
-      const bar=document.getElementById('xpInput');
-      const bb=bar?Math.round(bar.getBoundingClientRect().bottom):0;
-      const mb=bar?getComputedStyle(bar).marginBottom:'-';
-      const vv=window.visualViewport;
-      const vt=vv?Math.round(vv.offsetTop):0, vh=vv?Math.round(vv.height):0;
-      const lift=getComputedStyle(document.documentElement).getPropertyValue('--xp-shift').trim()||'0';
-      const ae=document.activeElement?document.activeElement.tagName:'-';
-      const onPost=(typeof pageStack!=='undefined'&&pageStack.length)?pageStack[pageStack.length-1].id.replace('page',''):'--';
-      const barShown=document.getElementById('xpInput')&&document.getElementById('xpInput').offsetParent!==null?'1':'0';
-      const pgB=(document.getElementById('pagePost')?Math.round(document.getElementById('pagePost').getBoundingClientRect().bottom):0);
-      d.textContent='ih'+Math.round(innerHeight)+' vvT'+vt+' vvH'+vh+' app'+app+' bar'+bb+' mb'+mb+' lift'+lift+' ae'+ae+' pg'+onPost+' pgb'+pgB+' s'+barShown+' sy'+Math.round(scrollY);
-    }catch(e){ d.textContent='dbg err '+e.message; }
-  }
-  setInterval(fmt,300); fmt();
-})();
-</script>
+
 </body>
 </html>
