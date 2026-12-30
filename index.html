@@ -1136,14 +1136,15 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .xp-empty{padding:22px 16px;font-size:13px;color:#9AA0A8;text-align:center}
 /* 回复栏改成「页面里的一行」跟着页面排版走：容器被键盘压缩它自己就贴着键盘，
    不再靠 --kb-h 绝对定位去算，iOS 上就不会被抬两次悬在半空 */
-.xp-input{position:relative;flex:0 0 auto;margin:0 0 var(--xp-lift,0px) 0;padding:0;
+.xp-input{position:relative;flex:0 0 auto;margin:0;padding:0;
+  transform:translateY(calc(-1 * var(--xp-shift, 0px)));
   background:transparent;
   z-index:96}
 .xp-inbar{display:flex;align-items:center;gap:8px;padding:9px 12px 9px;
   background:transparent;backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
   border-top:.5px solid rgba(0,0,0,.06)}
 body.kb-on .xp-inbar{padding-bottom:8px}
-#pagePost.show ~ #xpInput,#pagePost.show .xp-input{transform:none}
+/* 回复条的位置完全由 --xp-shift 决定（见 bindPostKb 闭环校正），这里不要再写 transform:none 抵消 */
 /* 兜底：整站禁选，只放行输入框（皮肤/美化 CSS 再怎么写也压不住 !important） */
 html,body,.app,.app *{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important}
 .app input,.app textarea,.app [contenteditable="true"]{-webkit-user-select:text !important;user-select:text !important;-webkit-touch-callout:default !important}
@@ -3568,7 +3569,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v230';
+const APP_VER = 'v231';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9750,6 +9751,10 @@ function openPostPage(pid) {
   setTimeout(lockWinScroll, 420);
 }
 /* iOS 键盘弹起时 fixed 的输入条不会自己抬起来，用 visualViewport 顶上去 */
+/* 回复条唯一的位移变量：正数往上抬，负数往下压（皮肤改了页面底部间距也能贴回真正的底边） */
+function xpShift(px) {
+  try { document.documentElement.style.setProperty('--xp-shift', (Math.round(px) || 0) + 'px'); } catch (e) { }
+}
 function bindPostKb() {
   const vv = window.visualViewport;
   if (!vv || vv.__xpBound) return;
@@ -9757,21 +9762,53 @@ function bindPostKb() {
   /* 抬升量不是「猜键盘多高」，而是「量回复栏现在被键盘盖了多少」，再自己补这个差：
      容器被键盘压缩时差就是 0（不用抬），容器不缩时差就是键盘高度（抬上去），
      完全自校正，iOS / 安卓 / 微信 WebView 都不会再一高一低 */
-  let lift = 0;
+  /* 位移只写在 CSS 变量 --xp-shift 上，读的时候也从 CSS 读：
+     这样别处（发完复位、切页）把它清零时，这里不会拿着过期值乱算 */
+  const curShift = function () {
+    try { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--xp-shift')) || 0; }
+    catch (e) { return 0; }
+  };
+  const setShift = function (v) {
+    v = Math.round(v) || 0;
+    if (v === Math.round(curShift())) return;
+    xpShift(v);
+  };
+  const appBottom = function () {
+    try {
+      const ph = document.querySelector('.phone');
+      if (ph) return Math.round(ph.getBoundingClientRect().bottom);
+    } catch (e) { }
+    return Math.round(window.innerHeight);
+  };
+  const capH = function () {
+    try {
+      const ph = document.querySelector('.phone');
+      if (ph) return Math.round(ph.getBoundingClientRect().height);
+    } catch (e) { }
+    return Math.round(window.innerHeight);
+  };
+  /* 唯一的定位原语：把回复条底边对齐到 targetBottom。
+     差多少补多少（闭环），可正可负——皮肤给页面加了底部内边距时也能把它压回真正的底边 */
+  const alignTo = function (targetBottom) {
+    const el = document.getElementById('xpInput');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.height < 10) return;
+    const diff = Math.round(r.bottom - targetBottom);
+    if (Math.abs(diff) <= 6) return;
+    const c = capH();
+    setShift(Math.max(-Math.round(c * 0.4), Math.min(Math.round(c * 0.92), curShift() + diff)));
+  };
   const apply = function (quiet) {
     const el = document.getElementById('xpInput');
     if (!el) return;
-    /* 刚发完、等键盘收起来的这段时间：条保持收起且绝不抬升，
-       否则键盘没收掉时它会被抬到半空（用户看到的「发完还悬在上面」就是它） */
-    let openNow = false;
-    try {
-      const phBox = document.querySelector('.phone');
-      const appB = phBox ? phBox.getBoundingClientRect().bottom : window.innerHeight;
-      openNow = (appB - ((vv.offsetTop || 0) + vv.height)) > 80;
-    } catch (e) { openNow = (window.innerHeight - ((vv.offsetTop || 0) + vv.height)) > 80; }
+    const appB = appBottom();
+    const visBottom = Math.round((vv.offsetTop || 0) + vv.height);
+    const openNow = (appB - visBottom) > 80;
+    /* 刚发完、等键盘收起来：条保持收起，位置先按「贴页面底部」放好 */
     if (window.__xpSuppress) {
       if (openNow) {
-        if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
+        alignTo(appB);
         try { el.style.display = 'none'; } catch (e) { }
         return;
       }
@@ -9780,50 +9817,17 @@ function bindPostKb() {
       lockWinScroll();
       try { window.scrollTo(0, 0); } catch (e) { }
     }
-    /* 发完把条放回底部、但键盘还赖着没收：这段时间保持「贴底、不抬升」，
-       等键盘真收了或者用户又点进来打字，才恢复正常抬升 */
+    /* 发完了但键盘赖着不收：条贴在页面底部（不跟随键盘抬），等键盘真收了或用户再点进来 */
     if (window.__xpNoLift) {
-      if (openNow) {
-        if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
-        return;
-      }
+      if (openNow) { alignTo(appB); return; }
       window.__xpNoLift = false;
     }
     lockWinScroll();
-    const pg = document.getElementById('pagePost');
-    const onPost = !!(pg && pg.classList.contains('show'));
-    const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
-    /* 只看「回复条是不是真的露出来了」，不再依赖 activeElement：
-       有的 WebView 键盘弹起后焦点会落到 body 上，之前一失焦就整段跳过，bar 就永远不抬 */
-    const barRect = el.getBoundingClientRect();
-    const shown = !!(el.offsetParent !== null && barRect.height > 20);
-    /* 不在帖子页 / 回复条没显示：只把自己的抬升清掉，绝不改写聊天页在用的 kb-on 和 --kb-h */
-    if (!shown) {
-      if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
-      return;
-    }
+    const r0 = el.getBoundingClientRect();
+    if (el.offsetParent === null || r0.height < 20) { return; }   /* 条没露出来，不参与定位 */
     document.body.classList.add('kb-on');
-    /* 闭环自校正：目标是「回复栏底边正好落在可视区底边（＝键盘上沿）」。
-       量一次栏的底边，和可视区底边比，差多少就补多少，而不是猜键盘多高：
-       - iOS 把整页往上平移时，栏会被多顶上去 → 差为负，自动放下来
-       - 容器随键盘缩高时，差本来就是 0 → 不抬
-       多跑几轮（键盘动画 + 巡检）就收敛到贴合，不会停在半空 */
-    const r = el.getBoundingClientRect();
-    const vvBottom = Math.round((vv.offsetTop || 0) + vv.height);
-    const target = Math.round(vvBottom - (window.scrollY || 0));
-    const diff = Math.round(r.bottom - target);
-    if (Math.abs(diff) > 6) {
-      let want = lift + diff;
-      /* 上限按「容器高度」算，不按 innerHeight：容器比 innerHeight 高时（网页视口被键盘压过），
-         用 innerHeight 会算出一个比实际需要小的上限，栏就差那么几十像素挂在键盘上面 */
-      let capH = window.innerHeight;
-      try { const ph = document.querySelector('.phone'); if (ph) capH = ph.getBoundingClientRect().height; } catch (e) { }
-      want = Math.max(0, Math.min(Math.round(capH * 0.92), want));
-      if (want !== lift) {
-        lift = want;
-        document.documentElement.style.setProperty('--xp-lift', lift + 'px');
-      }
-    }
+    if (!openNow) { alignTo(appB); return; }                      /* 键盘没开：贴页面底部就好 */
+    alignTo(Math.round(visBottom - (window.scrollY || 0)));       /* 键盘开着：贴键盘上沿 */
     if (quiet !== true) {
       setTimeout(function () {
         try { const b = document.getElementById('postBody'); if (b) b.scrollTop = b.scrollHeight; } catch (e) { }
@@ -10072,7 +10076,7 @@ function xpBarReset() {
   const box = $('#xpInput'), inp = $('#xpText');
   S.ui.cmtTarget = null;
   S.ui.cmtAt = 0;
-  document.documentElement.style.setProperty('--xp-lift', '0px');
+  xpShift(0);
   document.documentElement.style.setProperty('--kb-h', '0px');
   document.documentElement.style.setProperty('--kb-lift', '0px');
   document.body.classList.remove('kb-on');
@@ -10109,7 +10113,7 @@ function xpBarReset() {
     try {
       box.style.display = '';
       box.classList.add('show');
-      document.documentElement.style.setProperty('--xp-lift', '0px');
+      xpShift(0);
       document.documentElement.style.setProperty('--kb-h', '0px');
       document.body.classList.remove('kb-on');
       lockWinScroll();
@@ -14008,7 +14012,7 @@ init();
       const mb=bar?getComputedStyle(bar).marginBottom:'-';
       const vv=window.visualViewport;
       const vt=vv?Math.round(vv.offsetTop):0, vh=vv?Math.round(vv.height):0;
-      const lift=getComputedStyle(document.documentElement).getPropertyValue('--xp-lift').trim()||'0';
+      const lift=getComputedStyle(document.documentElement).getPropertyValue('--xp-shift').trim()||'0';
       const ae=document.activeElement?document.activeElement.tagName:'-';
       const onPost=(typeof pageStack!=='undefined'&&pageStack.length)?pageStack[pageStack.length-1].id.replace('page',''):'--';
       const barShown=document.getElementById('xpInput')&&document.getElementById('xpInput').offsetParent!==null?'1':'0';
