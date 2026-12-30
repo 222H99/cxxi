@@ -502,6 +502,43 @@ body,html{-webkit-tap-highlight-color:transparent}
 .sheet-group{border-radius:0;overflow:hidden}
 .sheet-text{font-size:12px;color:#9a9a9a;text-align:center;padding:10px 26px 2px;line-height:1.5}
 
+/* ===== 聊天背景贴表情 ===== */
+#vChat>.nav{position:relative;z-index:8}
+#vChat>#msgs{position:relative;z-index:2}
+.bgstk-layer{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.bgstk{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg));font-size:30px;line-height:1;padding:2px 3px;border:0;background:transparent;border-radius:10px;pointer-events:auto;user-select:none;-webkit-user-select:none;transition:transform .12s ease;filter:drop-shadow(0 2px 5px rgba(0,0,0,.25))}
+.bgstk:active{transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(.9)}
+.bgstk.ta{opacity:.92}
+.bgstk-pick{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:12px;white-space:nowrap;pointer-events:auto;z-index:4}
+.bgstk-pick b{font-size:14px}
+.bgstk-pick .rm{color:#FF9C95;font-weight:600;padding-left:2px}
+[data-skin="night"] .bgstk-pick{background:rgba(255,255,255,.16);color:#fff}
+.bgstk-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px 8px 12px;max-height:34vh;overflow-y:auto}
+.bgstk-grid button{height:40px;font-size:23px;line-height:1;background:transparent;border:0;border-radius:9px;padding:0}
+.bgstk-grid button:active{background:rgba(0,0,0,.07)}
+/* ===== 聊天背景：全屏贴表情编辑 ===== */
+.bgs-edit{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column}
+.bgs-edit[hidden]{display:none!important}
+.bgs-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:max(10px,env(safe-area-inset-top)) 10px 8px;background:linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,0));position:relative;z-index:2}
+.bgs-top .icon-btn{color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45));font-size:19px;line-height:1;width:40px;height:34px;display:flex;align-items:center;justify-content:center;background:transparent;border:0}
+.bgs-tt{font-size:16px;font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.45);letter-spacing:.5px}
+.bgs-mid{flex:1 1 auto;position:relative;min-height:0}
+.bgs-tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:11.5px;color:#fff;background:rgba(0,0,0,.42);padding:5px 12px;border-radius:999px;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none;z-index:3}
+.bgs-mark{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border:1.5px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.25),inset 0 0 12px rgba(0,0,0,.12)}
+.bgs-sel{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:12px;white-space:nowrap}
+.bgs-sel b{font-size:14px}
+.bgs-sel .rm{color:#FF9C95;font-weight:600}
+.bgs-low{flex:0 0 auto;background:rgba(30,30,34,.86);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border-radius:16px 16px 0 0;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+.bgs-tabs{display:flex;gap:6px;padding:9px 10px 0}
+.bgs-tab{border:0;background:rgba(255,255,255,.12);color:#dcdce2;font-size:12px;padding:6px 13px;border-radius:999px}
+.bgs-tab.on{background:rgba(255,255,255,.94);color:#111}
+.bgs-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px 8px 10px;max-height:37vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.bgs-grid button{height:40px;font-size:23px;line-height:1;background:transparent;border:0;border-radius:9px;padding:0}
+.bgs-grid button:active{background:rgba(255,255,255,.16)}
+/* 编辑态：消息和输入栏让开，只留壁纸 + 已贴的表情 */
+#vChat.bgstk-editing #msgs{opacity:0;pointer-events:none}
+#vChat.bgstk-editing > .nav{visibility:hidden}
+#vChat.bgstk-editing .inputbar,#vChat.bgstk-editing .quote-bar,#vChat.bgstk-editing .panel{display:none!important}
 /* ============ 整页 ============ */
 .page{
   position:absolute;inset:0;background:#F2F2F2;display:flex;flex-direction:column;z-index:40;
@@ -1120,18 +1157,28 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 [data-skin="night"] .xp-reps{border-left-color:rgba(255,255,255,.12)}
 [data-skin="night"] .xp-rep+.xp-rep{border-top-color:rgba(255,255,255,.08)}
 .xp-cbar .ico{width:14px;height:14px}
+/* 长按只弹站内菜单：帖子/评论/动态整片交给系统别抢（复制/选择/放大镜），输入框保留正常编辑 */
+#pagePost .page-body,.xp-feed,.xp-c,.xp-rep,.xp-reps,.xp-cbody,.xp-tx,.xp-nm,.xp-cmeta,.xp-ctx,.xp-cbar,.xp-crep,.xp-replybar,.xp-replyhint,
+#pageUser .page-body,#pageFeed .page-body{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+#pagePost input,#pagePost textarea,#pagePost [contenteditable="true"],
+#pageUser input,#pageUser textarea,#pageFeed input,#pageFeed textarea{
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .xp-empty{padding:22px 16px;font-size:13px;color:#9AA0A8;text-align:center}
 .xp-input{position:absolute;left:0;right:0;bottom:var(--kb-h,0px);padding:0;
-  background:transparent;z-index:96;transform:translateY(120%);transition:transform .2s ease}
+  background:transparent;
+  z-index:96;transform:translateY(120%);transition:transform .2s ease}
 .xp-inbar{display:flex;align-items:center;gap:8px;padding:9px 12px 9px;
   background:transparent;backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
   border-top:.5px solid rgba(0,0,0,.06)}
 body.kb-on .xp-inbar{padding-bottom:8px}
 #pagePost.show ~ #xpInput,#pagePost.show .xp-input{transform:none}
 /* 帖子页：给输入条留出底部空间，内容区在输入条上方结束，页面背景仍铺满（不会露出别的页） */
-#pagePost{padding-bottom:calc(var(--kb-h, 0px) + 52px)}
+#pagePost{padding-bottom:calc(var(--kb-h, 0px) + 58px)}
+
 #pagePost .page-body{padding-bottom:16px}
 .xp-input.show{transform:none}
+body:not(.kb-on) .xp-input{bottom:0 !important}
 .xp-me{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;box-shadow:0 0 0 2px #fff}
 .xp-me img{width:100%;height:100%;object-fit:cover}
 .xp-input input{flex:1;min-width:0;height:36px;border:0;outline:none;background:rgba(0,0,0,.05);border-radius:999px;padding:0 14px;font-size:14px;color:#0F1419}
@@ -2159,6 +2206,8 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
         </div>
       </div>
 
+      <div class="bgstk-layer" id="bgstkLayer"></div>
+
       <div class="quote-bar" id="quoteBar" hidden>
         <div class="qbody"><b id="quoteName">对方</b><span id="quoteText"></span></div>
         <button class="icon-btn" id="quoteClose" aria-label="取消引用"></button>
@@ -2173,6 +2222,26 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
         <button class="bar-ico" id="btnCardTab" aria-label="字卡"></button>
         <button class="bar-ico" id="btnPlus" aria-label="更多"></button>
         <button class="send-btn" id="btnSend">发送</button>
+      </div>
+
+      <!-- 聊天背景：全屏贴表情 -->
+      <div class="bgs-edit" id="bgsEdit" hidden>
+        <div class="bgs-top">
+          <button class="icon-btn" id="bgsCancel" aria-label="关闭"></button>
+          <div class="bgs-tt">聊天背景</div>
+          <button class="icon-btn" id="bgsOk" aria-label="完成"></button>
+        </div>
+        <div class="bgs-mid" id="bgsMid">
+          <div class="bgs-tip" id="bgsTip">点一下表情，自动帮你排好几个散开</div>
+        </div>
+        <div class="bgs-low">
+          <div class="bgs-tabs" id="bgsTabs">
+            <button class="bgs-tab on" data-bgt="all">全部</button>
+            <button class="bgs-tab" data-bgt="heart">爱心</button>
+            <button class="bgs-tab" data-bgt="face">表情与人物</button>
+          </div>
+          <div class="bgs-grid" id="bgsGrid"></div>
+        </div>
       </div>
     </section>
 
@@ -3481,7 +3550,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v194';
+const APP_VER = 'v207';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4272,6 +4341,7 @@ async function pushMessage(payload) {
   S.messages.push(m);
   appendMessageNode(m, true);
   await touchChat(m);
+  if (m.side === 'ta' && MU_EVENT_KINDS.indexOf(m.kind) < 0) { try { maybeTaBgSticker(); } catch (e) { } }
   /* 红包 / 问卷 / 拍一拍 / 电话 是动作，不算「发了一条」，不占回复条数 */
   if (m.side === 'me' && S.settings.autoReply && MU_EVENT_KINDS.indexOf(m.kind) < 0) scheduleReply();
   return m;
@@ -4954,6 +5024,7 @@ function openCall({ dir = 'in', restore = null, chatId = null, peerId = null } =
   } else Call.peerId = null;
   const card = $('#callCard');
   card.style.left = '50%'; card.style.top = '50%';
+  try { closeBgStkEditor(); } catch (e) { }
   $('#callOverlay').classList.add('show');
   if (dir === 'in') setCallBtns([{ label: '挂断', act: 'hangup', kind: 'no' }, { label: '接听', act: 'answer', kind: 'ok' }]);
   else setCallBtns([{ label: '取消', act: 'hangup', kind: 'no' }]);
@@ -5731,6 +5802,11 @@ function compressImage(file, maxSize = 1280, quality = .86, keepAlpha = false) {
    9. 抽屉 / 弹窗 / 页面
    ========================================================= */
 function openSheet(el) {
+  /* 抽屉里一行内容都没有时不开，只留「取消」那种空壳会挡住下面的东西 */
+  try {
+    const list = el && el.querySelector ? el.querySelector('.sheet-list') : null;
+    if (list && !list.children.length) return;
+  } catch (e) { }
   S.ui.sheetOpenedAt = Date.now();
   $('#backdrop').classList.add('open');
   el.classList.add('open');
@@ -5758,6 +5834,8 @@ function openPage(id) {
   try { Array.prototype.forEach.call(document.querySelectorAll('.sheet.open'), function (x) { closeSheet(x); }); } catch (e) { }
   const p = document.getElementById(id);
   p.classList.add('show');
+  /* 后开的页面一律抬到最上层：DOM 里靠前的页面（如字卡库）否则会被帖子页压住，整屏点不动 */
+  p.style.zIndex = String(40 + pageStack.length * 2 + 2);
   memRestore('pg:' + id, scrBody(p));
   pushPageStack(p);
   try { if (typeof renderMuMini === 'function') renderMuMini(); } catch (e) { }
@@ -5767,13 +5845,15 @@ const pageStack = [];
 function pushPageStack(p) { const i = pageStack.indexOf(p); if (i >= 0) pageStack.splice(i, 1); pageStack.push(p); }
 function closeTopPage() {
   const p = pageStack.pop();
-  if (p) { memSave('pg:' + p.id, scrBody(p)); p.classList.remove('show'); }
+  if (p) { memSave('pg:' + p.id, scrBody(p)); p.classList.remove('show'); p.style.zIndex = ''; }
   try { if (typeof renderMuMini === 'function') renderMuMini(); } catch (e) { }
 }
 function backAllPages() { while (pageStack.length) closeTopPage(); }
 
 function actionSheet(items, title) {
   return new Promise(resolve => {
+    /* 没有选项就别弹：否则屏幕上只剩一条孤零零的「取消」，看着像突然冒出来 */
+    if (!items || !items.length) { try { closeSheet($('#sheetActions')); } catch (e) { } resolve(null); return; }
     const list = $('#actionList');
     list.innerHTML = '';
     const ttl = document.getElementById('actionTitle');
@@ -5819,6 +5899,7 @@ function modalPrompt({ title, desc, value = '', placeholder = '', multiline = fa
 }
 function modalChoose({ title, desc, options }) {
   return new Promise(resolve => {
+    if (!options || !options.length) { const m0 = $('#modal'); if (m0) m0.classList.remove('open'); resolve(null); return; }
     const modal = $('#modal');
     $('#modalTitle').textContent = title || '';
     $('#modalDesc').textContent = desc || '';
@@ -5912,6 +5993,22 @@ function bindLongPress(container, selector, cb) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => container.addEventListener(ev, stop, { passive: true }));
   container.addEventListener('contextmenu', e => { if (e.target.closest(selector)) e.preventDefault(); });
 }
+/* 手机 WebView 长按会先弹系统「复制 / 查询 / 翻译」，把站内长按菜单顶掉；
+   帖子、评论、动态这几片统一拦掉（输入框里除外，否则没法选字编辑） */
+(function () {
+  const ZONE = '#pagePost .page-body, #pageUser .page-body, #pageFeed .page-body, .xp-feed, .xp-c, .xp-rep, .xp-replybar';
+  const inEdit = function (t) {
+    return !!(t && t.closest && t.closest('input, textarea, [contenteditable="true"]'));
+  };
+  ['selectstart', 'contextmenu', 'dragstart'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      const t = e.target;
+      if (!(t && t.closest && t.closest(ZONE))) return;
+      if (inEdit(t)) return;
+      e.preventDefault();
+    }, true);
+  });
+})();
 
 /* =========================================================
    10. 菜单
@@ -6348,16 +6445,51 @@ async function moveCards(ids) {
   renderCardsPage(); renderCardPanel();
   toast('已移入「' + groupName(gid) + '」');
 }
+
+/* 字卡删掉之后：排队里的旧文案、今日字卡上残留的旧句子一起作废，别「删了还照发」 */
+async function afterCardsRemoved(texts) {
+  try {
+    const nrm = t => String(t == null ? '' : t).replace(/\s+/g, '');
+    const gone = (texts || []).map(nrm).filter(t => t && t.length >= 2);
+    if (!gone.length) return;
+    const hit = t => { const k = nrm(t); if (!k) return false; return gone.some(g => k.indexOf(g) >= 0 || g.indexOf(k) >= 0); };
+    let touchedFeed = false;
+    if (S.feed && Array.isArray(S.feed.pending)) {
+      const before = S.feed.pending.length;
+      S.feed.pending = S.feed.pending.filter(x => !(x && x.text && hit(x.text)));
+      touchedFeed = S.feed.pending.length !== before;
+      if (touchedFeed) { try { await saveFeed(); } catch (e) { } }
+    }
+    const today = new Date().toDateString();
+    for (const c of (S.chats || [])) {
+      let touched = false;
+      if (c.dayCardText && hit(c.dayCardText)) {
+        c.dayCardText = pickFromPool(dayPool(c), '') || '';
+        c.dayCardDate = today; touched = true;
+      }
+      if (c.dayMineText && hit(c.dayMineText)) {
+        c.dayMineText = pickFromPool(dayPool(c), c.dayCardText || '') || (c.dayCardText || '');
+        touched = true;
+      }
+      if (touched) { try { await dbPut('chats', c); } catch (e) { } }
+    }
+    try { if (typeof paintDayCard === 'function') paintDayCard(); } catch (e) { }
+  } catch (e) { }
+}
 async function deleteCards(ids) {
   if (!ids || !ids.length) return toast('先选字卡');
   const ok = await modalChoose({ title: '删除 ' + ids.length + ' 条？', desc: '删掉后不能恢复。', options: [{ label: '删除', value: true }] });
   if (!ok) return;
+  const goneTexts = [];
   for (const id of ids) {
+    const c0 = (S.cards || []).find(c => c.id === id) || (S.allCards || []).find(c => c.id === id);
+    if (c0 && c0.text) goneTexts.push(c0.text);
     await dbDel('cards', id);
     S.cards = S.cards.filter(c => c.id !== id);
     S.allCards = S.allCards.filter(c => c.id !== id);
   }
   S.ui.cardSel = []; S.ui.cardPick = false;
+  await afterCardsRemoved(goneTexts);
   renderCardsPage(); renderCardPanel();
   toast('已删除 ' + ids.length + ' 条');
 }
@@ -6377,11 +6509,14 @@ async function dedupeCards(kind) {
     options: [{ label: '清理', value: true, primary: true }]
   });
   if (!ok) return;
+  const dupTexts = [];
   for (const c of dup) {
+    if (c.text) dupTexts.push(c.text);
     await dbDel('cards', c.id);
     S.cards = S.cards.filter(x => x.id !== c.id);
     S.allCards = S.allCards.filter(x => x.id !== c.id);
   }
+  await afterCardsRemoved(dupTexts);
   renderCardsPage(); renderCardPanel();
   toast('已清理 ' + dup.length + ' 条重复');
 }
@@ -7438,6 +7573,295 @@ function stepperHTML(id, val, min, max) {
     '<input type="number" min="' + min + '" max="' + max + '" step="1" value="' + val + '" inputmode="numeric">' +
     '<button data-d="1" aria-label="增加">＋</button></div>';
 }
+/* =========================================================
+   聊天背景贴表情：长按空白处贴一个，双方都能贴、都能移出
+   ========================================================= */
+const BGSTK_EMOJI = ['🤍','💙','❤️','🧡','💛','💚','🩵','💜','🖤','🩷','🤎','⭐','✨','💫',
+  '😀','😃','😄','😁','😆','😅','😂','🤣','🙂','🙃','😉','😊','😌','🥰','😍','🤩','😘','😗',
+  '😚','😙','🥲','😋','😛','😜','🤪','😝','🤗','🫣','🤭','🤫','🫡','🤔','😐','😑','😶','🫠',
+  '🙄','😏','😒','😔','😞','😟','😕','🙁','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡',
+  '🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','😴','🤤','😪','😵','🥴','🤐','🤢','🤧','😷',
+  '🤗','🥳','😎','🤓','🧐','🤨','😬','🫨'];
+function bgStkOn() { return S.settings.bgStk !== false; }
+function bgStkRate() { const v = Number(S.settings.bgStkRate); return isFinite(v) ? Math.max(0, Math.min(100, v)) : 5; }
+function bgStkOf(c) {
+  if (!c) return [];
+  if (!Array.isArray(c.bgStk)) c.bgStk = [];
+  return c.bgStk;
+}
+function paintBgStickers() {
+  const layer = document.getElementById('bgstkLayer');
+  if (!layer) return;
+  const c = currentChat();
+  const list = bgStkOn() ? bgStkOf(c).slice() : [];
+  layer.innerHTML = list.map(function (it) {
+    const fs = Math.round(30 * (it.s || 1));
+    return '<button class="bgstk' + (it.by === 'ta' ? ' ta' : '') + '" data-bgstk="' + it.id +
+      '" style="left:' + it.x + '%;top:' + it.y + '%;font-size:' + fs + 'px;--rot:' + (it.r || 0) + 'deg">' + it.e + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(layer.querySelectorAll('[data-bgstk]'), function (btn) {
+    btn.onclick = function (ev) { ev.stopPropagation(); showBgStkPick(btn.dataset.bgstk); };
+  });
+  /* 有贴表情时消息层要透明，露出下面那层（也露出壁纸），颜色本来就和 --bg 一样 */
+  const box = $('#msgs');
+  if (box) box.classList.toggle('hasbg', !!url__bg() || list.length > 0);
+}
+function url__bg() {
+  try {
+    const c = currentChat();
+    const skinBg = (S.settings.skin && S.settings.skin.bgAsset) ? ASSET_URLS.get(S.settings.skin.bgAsset) : '';
+    return (c && c.bgAsset ? ASSET_URLS.get(c.bgAsset) : '') || skinBg || '';
+  } catch (e) { return ''; }
+}
+function showBgStkPick(id) {
+  const layer = document.getElementById('bgstkLayer');
+  if (!layer) return;
+  const old = layer.querySelector('.bgstk-pick');
+  if (old) old.remove();
+  const it = bgStkOf(currentChat()).find(function (x) { return x.id === id; });
+  if (!it) return;
+  const el = document.createElement('div');
+  el.className = 'bgstk-pick';
+  el.innerHTML = '<span>已选择 <b>' + it.e + '</b></span><span class="rm">移除</span>';
+  el.style.left = it.x + '%';
+  el.style.top = it.y + '%';
+  el.onclick = function (ev) { ev.stopPropagation(); removeBgSticker(id); };
+  layer.appendChild(el);
+}
+/* 自动排版：不用先点位置，贴一个就自己找空处散落，大小也随机 */
+/* 编辑页里只在壁纸可见区排，不要钻进底部表情面板后面 */
+function bgStkBounds() {
+  try {
+    const lay = document.getElementById('bgstkLayer');
+    const mid = document.getElementById('bgsMid');
+    const ed = document.getElementById('bgsEdit');
+    if (ed && !ed.hidden && lay && mid) {
+      const lr = lay.getBoundingClientRect(), mr = mid.getBoundingClientRect();
+      if (lr.height > 0 && mr.height > 0) {
+        const top = (mr.top - lr.top) / lr.height * 100;
+        const bot = (mr.bottom - lr.top) / lr.height * 100;
+        return { x0: 6, x1: 94, y0: top + 3.5, y1: bot - 3.5 };
+      }
+    }
+  } catch (e) { }
+  return { x0: 7, x1: 93, y0: 8, y1: 88 };
+}
+function bgStkAutoPos(c, strict) {
+  const list = bgStkOf(c) || [];
+  const bd = bgStkBounds();
+  const sizes = [0.72, 0.86, 1, 1.12, 1.28];
+  let best = null, bestGap = -1;
+  for (let i = 0; i < 90; i++) {
+    const sc = sizes[Math.floor(Math.random() * sizes.length)];
+    const cand = {
+      x: bd.x0 + Math.random() * (bd.x1 - bd.x0),
+      y: bd.y0 + Math.random() * Math.max(2, bd.y1 - bd.y0),
+      s: sc,
+      r: Math.round((Math.random() * 24 - 12))
+    };
+    let gap = 999;
+    for (let j = 0; j < list.length; j++) {
+      const o = list[j];
+      const dx = (cand.x - o.x) * 0.62;
+      const dy = cand.y - o.y;
+      const need = 7.5 + (o.s || 1) * 2.5 + sc * 2.5;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < gap) gap = d;
+      if (gap < need) { gap = -1; break; }
+    }
+    if (gap > bestGap) { bestGap = gap; best = cand; }
+    if (gap >= 0) return cand;
+    if (i > 24 && bestGap > 12) return best;
+  }
+  if (strict) return null;
+  return best || { x: 50, y: 45, s: 1, r: 0 };
+}
+/* 点一下表情，自动在背景上排好几个（大小不同、错落散开），空间不够就少排几个 */
+async function addBgStickerBurst(e, by) {
+  const c = currentChat();
+  if (!c) return 0;
+  const want = 6;
+  let added = 0;
+  const list = bgStkOf(c);
+  for (let i = 0; i < want; i++) {
+    const pos = bgStkAutoPos(c, i > 2);
+    if (!pos) break;
+    const it = {
+      id: uid(), e: e,
+      x: Math.round(pos.x * 10) / 10,
+      y: Math.round(pos.y * 10) / 10,
+      s: pos.s || 1, r: pos.r || 0,
+      by: by === 'ta' ? 'ta' : 'me', ts: Date.now() + i
+    };
+    list.push(it);
+    added++;
+  }
+  if (!added) { toast('背景已经贴满了'); return 0; }
+  await dbPut('chats', c);
+  paintBgStickers();
+  return added;
+}
+async function addBgSticker(e, x, y, by) {
+  const c = currentChat();
+  if (!c) return null;
+  let pos;
+  if (x == null || y == null) {
+    pos = bgStkAutoPos(c);
+  } else {
+    pos = { x: Math.max(5, Math.min(95, Math.round(x))), y: Math.max(7, Math.min(93, Math.round(y))), s: 1, r: 0 };
+  }
+  const it = {
+    id: uid(), e: e,
+    x: Math.round(pos.x * 10) / 10,
+    y: Math.round(pos.y * 10) / 10,
+    s: pos.s || 1,
+    r: pos.r || 0,
+    by: by === 'ta' ? 'ta' : 'me', ts: Date.now()
+  };
+  bgStkOf(c).push(it);
+  await dbPut('chats', c);
+  paintBgStickers();
+  return it;
+}
+async function removeBgSticker(id) {
+  const c = currentChat();
+  if (!c) return;
+  c.bgStk = bgStkOf(c).filter(function (x) { return x.id !== id; });
+  await dbPut('chats', c);
+  paintBgStickers();
+  toast('已移出');
+}
+let bgStkPoint = null;
+function openBgStkPanel(x, y) {
+  bgStkPoint = { x: x, y: y };
+  S.ui.panel = 'bgstk';
+  const p = $('#panel'); const vc = $('#vChat');
+  if (vc) vc.classList.add('pnl');
+  p.classList.add('open');
+  $$('#btnEmoji,#btnCardTab,#btnPlus').forEach(function (b) { b.style.color = ''; });
+  renderBgStkPanel();
+  setTimeout(function () { scrollBottom(); }, 30);
+}
+function renderBgStkPanel() {
+  if (S.ui.panel !== 'bgstk') return;
+  const p = $('#panel');
+  p.innerHTML = '<div class="pane-head"><span>贴到聊天背景 · 点一个表情</span><span class="pane-sub">贴好后点它可移除</span></div>' +
+    '<div class="bgstk-grid">' + BGSTK_EMOJI.map(function (e) { return '<button data-bge="' + e + '">' + e + '</button>'; }).join('') + '</div>';
+  Array.prototype.forEach.call(p.querySelectorAll('[data-bge]'), function (b) {
+    b.onclick = async function () {
+      const e = b.dataset.bge;
+      const pt = bgStkPoint || { x: 50, y: 40 };
+      closePanel();
+      await addBgSticker(e, pt.x, pt.y, 'me');
+      toast('已贴 ' + e + '，点它可以移除');
+    };
+  });
+}
+/* TA 回你的时候，按概率顺手往背景贴一个 */
+function maybeTaBgSticker() {
+  if (!bgStkOn()) return;
+  const rate = bgStkRate();
+  if (rate <= 0) return;
+  if (Math.random() * 100 >= rate) return;
+  const e = BGSTK_EMOJI[Math.floor(Math.random() * BGSTK_EMOJI.length)];
+  addBgSticker(e, null, null, 'ta').catch(function () { });
+}
+/* ---- 全屏编辑：长按背景进来，点位置 + 点表情 ---- */
+const BGSTK_HEART = BGSTK_EMOJI.slice(0, 14);
+const BGSTK_FACE = BGSTK_EMOJI.slice(14);
+let bgsPoint = { x: 50, y: 45 };
+let bgsSelId = null;
+let bgsTab = 'all';
+function bgEditor() { return document.getElementById('bgsEdit'); }
+function openBgStkEditor(x, y) {
+  if (!bgStkOn()) { toast('背景贴表情已在设置里关掉了'); return; }
+  const el = bgEditor();
+  if (!el) return;
+  bgsPoint = { x: x == null ? 50 : x, y: y == null ? 45 : y };
+  bgsSelId = null;
+  bgsTab = 'all';
+  const cancel = $('#bgsCancel'), ok = $('#bgsOk');
+  if (cancel) cancel.textContent = '✕';
+  if (ok) ok.textContent = '✓';
+  document.getElementById('vChat').classList.add('bgstk-editing');
+  el.hidden = false;
+  try { closePanel(); } catch (e) { }
+  paintBgStickers();
+  paintBgsMid();
+  renderBgsGrid();
+  const tip = document.getElementById('bgsTip');
+  if (tip) {
+    tip.style.transition = 'opacity .4s'; tip.style.opacity = '1';
+    clearTimeout(openBgStkEditor._t);
+    openBgStkEditor._t = setTimeout(function () { tip.style.opacity = '0'; }, 2600);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#bgsTabs .bgs-tab'), function (b) {
+    b.classList.toggle('on', b.dataset.bgt === bgsTab);
+  });
+}
+function closeBgStkEditor() {
+  const el = bgEditor();
+  if (el) el.hidden = true;
+  document.getElementById('vChat').classList.remove('bgstk-editing');
+  bgsSelId = null;
+}
+function paintBgsMid() {
+  const mid = document.getElementById('bgsMid');
+  if (!mid) return;
+  Array.prototype.forEach.call(mid.querySelectorAll('.bgs-sel'), function (n) { n.remove(); });
+  const mark = null;
+  const it = bgsSelId ? bgStkOf(currentChat()).find(function (x) { return x.id === bgsSelId; }) : null;
+  if (mark) {
+    if (mark) { mark.hidden = true; }
+  }
+  if (it) {
+    const sel = document.createElement('div');
+    sel.className = 'bgs-sel';
+    sel.style.left = Math.max(20, Math.min(80, it.x)) + '%';
+    sel.style.top = it.y + '%';
+    sel.style.transform = it.y > 76 ? 'translate(-50%,-185%)' : 'translate(-50%,165%)';
+    sel.innerHTML = '<span>已选择 <b>' + it.e + '</b></span><span class="rm">移除</span>';
+    sel.onclick = function (ev) { ev.stopPropagation(); removeBgSticker(it.id).then(function () { bgsSelId = null; paintBgsMid(); }); };
+    mid.appendChild(sel);
+  }
+}
+function renderBgsGrid() {
+  const grid = document.getElementById('bgsGrid');
+  if (!grid) return;
+  const list = bgsTab === 'heart' ? BGSTK_HEART : (bgsTab === 'face' ? BGSTK_FACE : BGSTK_EMOJI);
+  grid.innerHTML = list.map(function (e) { return '<button data-bge="' + e + '">' + e + '</button>'; }).join('');
+  Array.prototype.forEach.call(grid.querySelectorAll('[data-bge]'), function (b) {
+    b.onclick = async function () {
+      await addBgStickerBurst(b.dataset.bge, 'me');
+      bgsSelId = null;
+      paintBgsMid();
+    };
+  });
+}
+(function bindBgStkEditor() {
+  const mid = document.getElementById('bgsMid');
+  if (mid) mid.onclick = function (e) {
+    if (e.target.closest && e.target.closest('.bgs-sel')) return;
+    const r = mid.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = (e.clientX - r.left) / r.width * 100;
+    const y = (e.clientY - r.top) / r.height * 100;
+    const near = bgStkOf(currentChat()).find(function (it) { return Math.abs(it.x - x) < 7.5 && Math.abs(it.y - y) < 7.5; });
+    bgsSelId = near ? near.id : null;
+    paintBgsMid();
+  };
+  const tabs = document.getElementById('bgsTabs');
+  if (tabs) tabs.onclick = function (e) {
+    const b = e.target.closest && e.target.closest('.bgs-tab');
+    if (!b) return;
+    bgsTab = b.dataset.bgt;
+    Array.prototype.forEach.call(tabs.querySelectorAll('.bgs-tab'), function (x) { x.classList.toggle('on', x === b); });
+    renderBgsGrid();
+  };
+  const c = document.getElementById('bgsCancel'), o = document.getElementById('bgsOk');
+  if (c) c.onclick = function () { closeBgStkEditor(); };
+  if (o) o.onclick = function () { closeBgStkEditor(); toast('背景已保存'); };
+})();
 function renderReplyPage() {
   const s = S.settings;
   const groupOpts = ['<option value="all">全部字卡</option>'].concat(S.cardGroups.map(g => '<option value="' + g.id + '">' + esc(g.name) + '</option>')).join('');
@@ -7517,6 +7941,12 @@ function renderReplyPage() {
     stepperHTML('dayFast', (s.dayFastMin == null ? 5 : s.dayFastMin), 1, 1440) + '</div>' +
     '<div class="row"><div class="label">最慢（分钟）</div>' +
     stepperHTML('daySlow', (s.daySlowMin == null ? 20 : s.daySlowMin), 1, 1440) + '</div>' +
+    '</div>' +
+    '<div class="sec">' +
+    '<div class="row"><div class="label">聊天背景贴表情<small>长按聊天空白处贴一个；关掉后贴不了，TA 也不会往背景上贴</small></div>' +
+    '<div class="switch' + (s.bgStk !== false ? ' on' : '') + '" id="swBgStk"></div></div>' +
+    '<div class="row"><div class="label">TA 贴表情概率<small>对方每次回你时，顺手往背景贴一个的概率</small></div>' +
+    '<div class="numfield"><input type="number" min="0" max="100" step="1" id="inBgStk" value="' + (s.bgStkRate == null ? 5 : s.bgStkRate) + '"><span>%</span></div></div>' +
     '</div>' +
     '<div class="sec">' +
     '<div class="row"><div class="label">使用哪组字卡</div>' +
@@ -7646,6 +8076,21 @@ function renderReplyPage() {
     S.settings.surveySlowSec = Math.max(Number(S.settings.surveyFastSec || 6) + 1, clamp(parseFloat(e.target.value) || 15, 1, 7200));
     await persistSettings(); await svSyncTimingToChat(); renderReplyPage();
   };
+  if ($('#swBgStk')) $('#swBgStk').onclick = async () => {
+    S.settings.bgStk = S.settings.bgStk === false;
+    await persistSettings(); try { paintBgStickers(); } catch (e) { } renderReplyPage();
+  };
+  if ($('#inBgStk')) {
+    const inp2 = $('#inBgStk');
+    const commit = async () => {
+      let v = parseInt(String(inp2.value || '0').replace(/[^0-9]/g, ''), 10);
+      if (!isFinite(v)) v = 0;
+      S.settings.bgStkRate = Math.max(0, Math.min(100, v));
+      await persistSettings();
+    };
+    inp2.onchange = commit;
+    inp2.onblur = commit;
+  }
   if ($('#swNotify')) $('#swNotify').onclick = async () => {
     S.settings.notify = S.settings.notify === false;
     await persistSettings(); renderReplyPage();
@@ -8001,6 +8446,37 @@ function bindUI() {
 
   // 长按消息
   bindLongPress($('#msgs'), '.msg', el => openMsgActions(el.dataset.id));
+  /* 长按聊天空白处：往背景上贴表情（就贴在手指那一点） */
+  (function () {
+    const box = $('#msgs');
+    if (!box) return;
+    let tm = null, sx = 0, sy = 0;
+    const stop = function () { clearTimeout(tm); tm = null; };
+    box.addEventListener('pointerdown', function (e) {
+      if (!bgStkOn()) return;
+      if (e.target.closest && e.target.closest('.msg, .bgstk')) return;   /* 气泡和已贴的表情长按不算 */
+      stop(); sx = e.clientX; sy = e.clientY;
+      tm = setTimeout(function () {
+        tm = null;
+        const r = box.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const x = (sx - r.left) / r.width * 100;
+        const y = (sy - r.top) / r.height * 100;
+        try { closePanel(); } catch (err) { }
+        openBgStkEditor(Math.max(6, Math.min(94, x)), Math.max(8, Math.min(90, y)));
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { }
+      }, 420);
+    }, { passive: true });
+    box.addEventListener('pointermove', function (e) {
+      if (tm && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) stop();
+    }, { passive: true });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { box.addEventListener(ev, stop, { passive: true }); });
+    box.addEventListener('contextmenu', function (e) { if (!(e.target.closest && e.target.closest('.msg'))) e.preventDefault(); });
+    box.addEventListener('click', function (e) {
+      const pick = document.querySelector('.bgstk-pick');
+      if (pick && !(e.target.closest && (e.target.closest('.bgstk-pick') || e.target.closest('.bgstk')))) pick.remove();
+    });
+  })();
   bindSwipe($('#chatList'), '.chat-item');
   bindSwipe($('#contactBody'), '.cell');
   bindLongPress($('#chatList'), '.chat-item', el => chatMenu(el.dataset.id));
@@ -8235,7 +8711,9 @@ function manageGroup(gid) {
       const ok = await modalChoose({ title: '删除「' + g.name + '」？', desc: '分组里的字卡会一起删除。', options: [{ label: '删除', value: true }] });
       if (!ok) return;
       const list = S.cards.filter(c => c.groupId === gid);
+      const gTexts = list.map(c => c.text).filter(Boolean);
       for (const c of list) await dbDel('cards', c.id);
+      await afterCardsRemoved(gTexts);
       S.cards = S.cards.filter(c => c.groupId !== gid);
       await dbDel('groups', gid);
       S.cardGroups = S.cardGroups.filter(x => x.id !== gid);
@@ -9055,8 +9533,8 @@ function feedPostCard(p) {
     (selMode
       ? '<span class="xp-sel' + (selected ? ' on' : '') + '">' + svg('check') + '</span>'
       : '<button class="xp-x" data-delp="' + p.id + '">' + svg('close') + '</button>') +
-    '<div class="xp-row">' + igAvaHTML(a.av, a.name, 'xp-ava') +
-      '<div class="xp-who"><div class="xp-nm">' + esc(a.name) + (a.me ? '' : svg('vfy', 'vfy')) + '</div>' +
+    '<div class="xp-row">' + igAvaHTML(a.av, a.name, 'xp-ava', a.me ? '' : (p.by || '')) +
+      '<div class="xp-who"><div class="xp-nm"' + (a.me ? '' : ' data-cuser="' + esc(String(p.by || '')) + '"') + '>' + esc(a.name) + (a.me ? '' : svg('vfy', 'vfy')) + '</div>' +
       '<div class="xp-hd">@' + esc(a.id) + '</div></div>' +
     '</div>' +
     '<div class="xp-tx">' + esc(p.text || '') + '</div>' +
@@ -9381,6 +9859,12 @@ function setCmtTarget(pid, cid) {
   const c = p ? findCmt(p.comments, cid) : null;
   S.ui.cmtTarget = cid ? { pid: pid, cid: cid } : null;
   const box = $('#xpInput'), inp = $('#xpText');
+  /* 进来先清一次抬升：上一次的 --kb-h 残留会把回复栏顶到半空、下面留一大片白 */
+  try {
+    document.documentElement.style.setProperty('--kb-h', '0px');
+    document.body.classList.remove('kb-on');
+    if (box) { box.style.bottom = ''; box.style.paddingBottom = ''; }
+  } catch (e) { }
   if (box) box.classList.add('show');
   if (inp) {
     inp.placeholder = c ? ('回复 ' + cmtNameOf(c.side) + '…') : '发布你的回复';
@@ -9389,18 +9873,76 @@ function setCmtTarget(pid, cid) {
   }
 }
 $('#xpText') && ($('#xpText').placeholder = '发布你的回复');
+/* 整站不跟着键盘滑动：iOS 聚焦回复框时会把整个页面顶上去，这里拉回原位 */
+(function () {
+  let fixing = false;
+  const pin = function () {
+    if (fixing) return;
+    const y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    if (y !== 0) { fixing = true; window.scrollTo(0, 0); fixing = false; }
+  };
+  window.addEventListener('scroll', pin, { passive: true });
+  document.addEventListener('focusin', function (e) {
+    if (e.target && e.target.id === 'xpText') { setTimeout(pin, 260); setTimeout(pin, 620); }
+  });
+  document.addEventListener('focusout', function (e) {
+    if (e.target && e.target.id === 'xpText') { setTimeout(pin, 260); setTimeout(pin, 620); }
+  });
+})();
+/* 键盘遮挡高度：两套算法取小的那个，既不会把回复栏顶到半空，也不会钻到键盘下 */
+function measureKb() {
+  const vv = window.visualViewport;
+  if (!vv) return 0;
+  const visBottom = (vv.offsetTop || 0) + vv.height;
+  /* 回复栏是绝对定位在 .phone 里的，所以必须按「手机容器底边」量，不能按窗口量 */
+  const ph = document.querySelector('.phone');
+  let kb = ph ? Math.round(ph.getBoundingClientRect().bottom - visBottom)
+             : Math.round(window.innerHeight - visBottom);
+  if (!isFinite(kb) || kb < 0) kb = 0;
+  return kb;
+}
+/* iOS 键盘是动画弹起的，中途的尺寸不是最终值：多算几次，收敛到真实高度 */
+function kbSettle(fn) {
+  [0, 70, 150, 260, 420, 650, 900, 1250].forEach(function (ms) {
+    setTimeout(function () { try { fn(); } catch (e) { } }, ms);
+  });
+}
 /* 键盘弹起/收起：给 body 挂 kb-on，输入栏去掉多余的安全区留白 */
 function bindKbState() {
   const vv = window.visualViewport;
   if (!vv || vv.__kbBound) return;
   vv.__kbBound = true;
   const apply = function () {
-    const kb = Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0));
-    document.body.classList.toggle('kb-on', kb > 80);
-    document.documentElement.style.setProperty('--kb-h', (kb > 80 ? kb : 0) + 'px');
+    /* 帖子页有自己的测量（按 .phone 底边），这里不要再插手，否则两边互相覆盖 */
+    const pg = document.getElementById('pagePost');
+    if (pg && pg.classList.contains('show')) return;
+    const kb = measureKb();
+    document.body.classList.toggle('kb-on', kb > 40);
+    document.documentElement.style.setProperty('--kb-h', (kb > 40 ? kb : 0) + 'px');
   };
-  vv.addEventListener('resize', apply);
-  vv.addEventListener('scroll', apply);
+  vv.addEventListener('resize', function () { kbSettle(apply); });
+  vv.addEventListener('scroll', function () { kbSettle(apply); });
+  /* 发送、失焦、切页都把抬升清掉，避免键盘收起后回复栏还停在半空 */
+  document.addEventListener('focusout', function (e) {
+    if (e.target && e.target.id === 'xpText') {
+      try {
+        document.documentElement.style.setProperty('--kb-h', '0px');
+        document.body.classList.remove('kb-on');
+      } catch (err) { }
+      setTimeout(apply, 60); setTimeout(apply, 200);
+    }
+  });
+  document.addEventListener('click', function (e) {
+    const b2 = e.target && e.target.closest && e.target.closest('#xpSend');
+    if (b2) setTimeout(apply, 220);
+  });
+  const _openPage = window.openPage;
+  if (typeof _openPage === 'function') {
+    window.openPage = function () {
+      try { document.documentElement.style.setProperty('--kb-h', '0px'); document.body.classList.remove('kb-on'); } catch (err) { }
+      return _openPage.apply(this, arguments);
+    };
+  }
   window.addEventListener('orientationchange', function () { setTimeout(apply, 260); });
   apply();
 }
@@ -9434,30 +9976,76 @@ function bindPostKb() {
   const vv = window.visualViewport;
   if (!vv || vv.__xpBound) return;
   vv.__xpBound = true;
-  const apply = function () {
+  const apply = function (quiet) {
     const el = document.getElementById('xpInput');
     if (!el) return;
-    /* 精确值：手机容器底边到「可视区底边」（=键盘上沿）的真实遮挡高度，
-       不管 webview 是缩 innerHeight 还是只缩 visualViewport 都对 */
-    const visBottom = (vv.offsetTop || 0) + vv.height;
-    const ph = document.querySelector('.phone');
-    const r = ph ? ph.getBoundingClientRect() : { bottom: visBottom };
-    let kb = Math.round(r.bottom - visBottom);
-    if (!isFinite(kb) || kb < 0) kb = 0;
+    let kb = measureKb();
     const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
-    const up = focused || kb > 40;
+    /* 输入框没焦点就绝不可能真有键盘：一律按收起处理，别信残留测量值 */
+    if (!focused) kb = 0;
+    /* 量出来的高度离谱（比屏幕还高、或几乎占满）当噪声丢掉 */
+    if (kb > window.innerHeight * 0.72) kb = 0;
+    /* 输入框有焦点但键盘确实收起来了（kb=0）就当没抬升，否则回复栏会悬在半空 */
+    const up = kb > 40;
     document.body.classList.toggle('kb-on', up);
     document.documentElement.style.setProperty('--kb-h', (up ? kb : 0) + 'px');
-    if (up) {
+    if (up && quiet !== true) {
       setTimeout(function () {
         try { const b = document.getElementById('postBody'); if (b) b.scrollTop = b.scrollHeight; } catch (e) { }
       }, 80);
     }
   };
-  vv.addEventListener('resize', apply);
-  vv.addEventListener('scroll', apply);
+  /* 兜底巡检：键盘动画、地址栏伸缩、容器高度变化都可能不触发事件，
+     每秒看一眼，量到不对就纠正（只看不动滚动，不会抢你的滚动） */
+  setInterval(function () { try { apply(true); } catch (e) { } }, 450);
+  vv.addEventListener('resize', function () { kbSettle(apply); });
+  vv.addEventListener('scroll', function () { kbSettle(apply); });
+  /* 发送、失焦、切页都把抬升清掉，避免键盘收起后回复栏还停在半空 */
+  document.addEventListener('focusout', function (e) {
+    if (e.target && e.target.id === 'xpText') setTimeout(apply, 160);
+  });
+  document.addEventListener('click', function (e) {
+    const b2 = e.target && e.target.closest && e.target.closest('#xpSend');
+    if (b2) setTimeout(apply, 220);
+  });
+  const _openPage = window.openPage;
+  if (typeof _openPage === 'function') {
+    window.openPage = function () {
+      try { document.documentElement.style.setProperty('--kb-h', '0px'); document.body.classList.remove('kb-on'); } catch (err) { }
+      return _openPage.apply(this, arguments);
+    };
+  }
   window.addEventListener('orientationchange', function () { setTimeout(apply, 260); });
 }
+/* 键盘已经收起时把抬升彻底清掉：否则回复栏会停在半空、只剩白底 */
+function kbResetIfClosed() {
+  try {
+    const vv = window.visualViewport;
+    const open = vv ? (window.innerHeight - vv.height - (vv.offsetTop || 0)) > 80 : false;
+    const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
+    if (open && focused) return;
+    document.documentElement.style.setProperty('--kb-h', '0px');
+    document.body.classList.remove('kb-on');
+    const el = document.getElementById('xpInput');
+    if (el) { el.style.bottom = ''; el.style.paddingBottom = ''; }
+  } catch (e) { }
+}
+document.addEventListener('focusin', function (e) {
+  if (e.target && e.target.id === 'xpText') {
+    try { Array.prototype.forEach.call(document.querySelectorAll('.sheet.open'), function (x) { closeSheet(x); }); } catch (err) { }
+  }
+}, true);
+window.addEventListener('pageshow', function () { setTimeout(kbResetIfClosed, 120); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(kbResetIfClosed, 160); });
+document.addEventListener('click', function (e) {
+  const t = document.getElementById('xpText');
+  if (!t) return;
+  const inCmt = e.target && e.target.closest && e.target.closest('#postBody .xp-crep, #postBody .xp-c');
+  if (e.target && e.target.closest && e.target.closest('input, textarea, button') && !inCmt) return;
+  if (document.activeElement === t) { try { t.blur(); } catch (err) { } }
+  /* 点到空白处：键盘多半已经收了，把抬升清掉，别让回复栏停在半空 */
+  setTimeout(kbResetIfClosed, 200);
+}, true);
 function renderPostPage(pid) {
   const body = $('#postBody');
   if (!body) return;
@@ -9469,8 +10057,8 @@ function renderPostPage(pid) {
   const followed = myFollows().indexOf(p.by) >= 0;
   if ($('#ptSub')) $('#ptSub').textContent = n.cmt + ' 条回复';
   let html = '<div class="xp-wrap"><div class="xp-row">' +
-    igAvaHTML(a.av, a.name, 'xp-ava') +
-    '<div class="xp-who"><div class="xp-nm">' + esc(a.name) + (a.me ? '' : svg('vfy', 'vfy')) + '</div>' +
+    igAvaHTML(a.av, a.name, 'xp-ava', a.me ? '' : (p.by || '')) +
+    '<div class="xp-who"><div class="xp-nm"' + (a.me ? '' : ' data-cuser="' + esc(String(p.by || '')) + '"') + '>' + esc(a.name) + (a.me ? '' : svg('vfy', 'vfy')) + '</div>' +
     '<div class="xp-hd">@' + esc(a.id) + '</div></div>' +
     (a.me ? '' : '<button class="xp-follow' + (followed ? ' on' : '') + '" id="xpFollow">' + (followed ? '已关注' : '关注') + '</button>') +
   '</div>' +
@@ -9499,8 +10087,8 @@ function renderPostPage(pid) {
     const cid = c.id || ('c' + (c.ts || 0));
     const toName = c.to && c.to.name ? c.to.name : (isRep ? (isMe ? (S.settings.taName || 'TA') : (S.settings.myName || '我')) : '');
     return '<div class="xp-c' + (isRep ? ' rep' : '') + '" data-cid="' + cid + '">' +
-      igAvaHTML(av, nm, 'xp-cava', isMe ? '' : (c.by || '')) +
-      '<div class="xp-cbody"><div class="xp-cmeta"><b>' + esc(nm) + '</b><span>@' + esc(hd) + ' · ' + listTime(c.ts) + '</span>' +
+      igAvaHTML(av, nm, 'xp-cava', isMe ? '' : (c.by || p.by || '')) +
+      '<div class="xp-cbody"><div class="xp-cmeta"><b' + (isMe ? '' : ' data-cuser="' + esc(String(c.by || p.by || '')) + '"') + '>' + esc(nm) + '</b><span>@' + esc(hd) + ' · ' + listTime(c.ts) + '</span>' +
       '</div>' +
       '<div class="xp-ctx">' + (toName ? '<span class="xp-cre">回复 @' + esc(toName) + '：</span>' : '') + esc(c.text || '') + '</div>' +
       '<div class="xp-cbar">' +
@@ -9524,6 +10112,11 @@ function renderPostPage(pid) {
   html += '</div>';
   body.innerHTML = html;
   if ($('#xpMe')) $('#xpMe').outerHTML = igAvaHTML(S.settings.myAvatar, S.settings.myName || '我', 'xp-me');
+  /* 兜底：只保留回复栏里那一个「我」的小头像，多余的（历史重画残留）删掉 */
+  (function () {
+    const list = document.querySelectorAll('.xp-me');
+    for (let i = 1; i < list.length; i++) { if (list[i].parentNode) list[i].parentNode.removeChild(list[i]); }
+  })();
   if ($('#xpFollow')) $('#xpFollow').onclick = async function () {
     S.feed.follows = myFollows().slice();
     const i = S.feed.follows.indexOf(p.by);
@@ -9616,6 +10209,17 @@ async function sendPostComment() {
   if (inp) inp.placeholder = '发布你的回复';
   await saveFeed();
   renderPostPage(S.ui.postId); renderFeed();
+  /* 发完就收：收起回复栏、让输入框失焦，别留一条悬在半空的栏 + 下面一大片白 */
+  try { inp.blur(); } catch (e) { }
+  const _box = $('#xpInput');
+  if (_box) _box.classList.remove('show');
+  document.documentElement.style.setProperty('--kb-h', '0px');
+  document.body.classList.remove('kb-on');
+  /* 滚到最新那条，让人看见自己刚回的内容 */
+  setTimeout(function () {
+    try { const b = $('#postBody'); if (b) b.scrollTop = b.scrollHeight; } catch (e) { }
+  }, 80);
+  setTimeout(kbResetIfClosed, 260);
   const cfg = feedCfg();
   const pid = S.ui.postId;
   if (!chatList().some(function (c) { return taTextPool(c.id).length; })) return;
@@ -9644,6 +10248,17 @@ async function sendPostComment() {
   await saveFeed();
 }
 /* ---------- 别人的主页（联系人主页） ---------- */
+/* 点头像 / 名字进对方主页：整站统一走这一处，别让「点卡片进帖子」抢先 */
+document.addEventListener('click', function (e) {
+  const el = e.target && e.target.closest ? e.target.closest('[data-cuser]') : null;
+  if (!el) return;
+  const id = el.dataset.cuser;
+  if (!id) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!personOf(id)) { toast('找不到这个人的资料'); return; }
+  openUserPage(id);
+}, true);
 function openUserPage(cid) {
   S.ui.userId = cid;
   renderUser(cid);
@@ -10945,9 +11560,11 @@ async function openChat(id) {
   renderTabbar(); renderChatList();
   $('#vChat').classList.add('show');
   renderNav(); renderChatAll();
+  try { paintBgStickers(); } catch (e) { }
   setTimeout(function () { scrollBottom(); }, 60);
 }
 function closeChat() {
+  try { closeBgStkEditor(); } catch (e) { }
   $('#vChat').classList.remove('show');
   closePanel();
   $('#input').blur();
