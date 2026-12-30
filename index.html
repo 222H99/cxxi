@@ -364,6 +364,7 @@ body.is-scroll .page-body,body.is-scroll .page-body *,body.is-scroll .msgs,body.
   flex:0 0 auto;background:var(--bar-bg);border-top:.5px solid var(--line);
   padding:6px 9px max(8px, calc(var(--safe-b) - 22px));
   display:flex;align-items:center;gap:6px;position:relative;z-index:7;
+  margin-bottom:var(--kb-lift,0px);
 }
 /* 键盘弹起时安全区已经被键盘占掉，再留就是一条空缝（以前输入栏浮在键盘上方老高一截就是这个） */
 body.kb-on .inputbar, body.kb-on .chatdetail .inputbar{padding-bottom:6px}
@@ -3499,7 +3500,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v210';
+const APP_VER = 'v211';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9536,14 +9537,32 @@ function bindKbState() {
   const vv = window.visualViewport;
   if (!vv || vv.__kbBound) return;
   vv.__kbBound = true;
+  /* 和帖子页同一套办法：量输入栏实际被可视区底边盖住多少，再自己补差；
+     容器随键盘缩就是 0（不抬），容器不缩就抬到键盘正上方，位置永远对 */
+  let lift = 0;
   const apply = function () {
-    /* 帖子页有自己的测量（按 .phone 底边），这里不要再插手，否则两边互相覆盖 */
+    /* 帖子页有自己的测量，这里不要再插手，否则两边互相覆盖 */
     const pg = document.getElementById('pagePost');
     if (pg && pg.classList.contains('show')) return;
+    lockWinScroll();
     const kb = measureKb();
-    document.body.classList.toggle('kb-on', kb > 40);
+    const focused = !!(document.activeElement && document.activeElement.id === 'input');
+    document.body.classList.toggle('kb-on', kb > 40 || focused);
     document.documentElement.style.setProperty('--kb-h', (kb > 40 ? kb : 0) + 'px');
+    const bar = document.getElementById('inputbar');
+    const visBottom = (vv.offsetTop || 0) + vv.height;
+    if (bar && focused) {
+      const over = Math.round(bar.getBoundingClientRect().bottom - visBottom);
+      if (Math.abs(over) > 1) {
+        lift = Math.max(0, Math.min(Math.round(window.innerHeight * 0.8), lift + over));
+        document.documentElement.style.setProperty('--kb-lift', lift + 'px');
+      }
+    } else if (lift !== 0) {
+      lift = 0;
+      document.documentElement.style.setProperty('--kb-lift', '0px');
+    }
   };
+  setInterval(function () { try { apply(); } catch (e) { } }, 450);
   vv.addEventListener('resize', function () { kbSettle(apply); });
   vv.addEventListener('scroll', function () { kbSettle(apply); });
   /* 发送、失焦、切页都把抬升清掉，避免键盘收起后回复栏还停在半空 */
@@ -9610,13 +9629,15 @@ function bindPostKb() {
     const el = document.getElementById('xpInput');
     if (!el) return;
     lockWinScroll();
+    const pg = document.getElementById('pagePost');
+    const onPost = !!(pg && pg.classList.contains('show'));
     const focused = !!(document.activeElement && document.activeElement.id === 'xpText');
-    document.body.classList.toggle('kb-on', focused);
-    if (!focused) {
+    /* 不在帖子页 / 回复框没焦点：只把自己的抬升清掉，绝不改写聊天页在用的 kb-on 和 --kb-h */
+    if (!onPost || !focused) {
       if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
-      document.documentElement.style.setProperty('--kb-h', '0px');
       return;
     }
+    document.body.classList.add('kb-on');
     const visBottom = (vv.offsetTop || 0) + vv.height;
     const over = Math.round(el.getBoundingClientRect().bottom - visBottom);
     if (Math.abs(over) > 1) {
@@ -9642,13 +9663,6 @@ function bindPostKb() {
     const b2 = e.target && e.target.closest && e.target.closest('#xpSend');
     if (b2) setTimeout(apply, 220);
   });
-  const _openPage = window.openPage;
-  if (typeof _openPage === 'function') {
-    window.openPage = function () {
-      try { document.documentElement.style.setProperty('--kb-h', '0px'); document.body.classList.remove('kb-on'); } catch (err) { }
-      return _openPage.apply(this, arguments);
-    };
-  }
   window.addEventListener('orientationchange', function () { setTimeout(apply, 260); });
 }
 /* 键盘已经收起时把抬升彻底清掉：否则回复栏会停在半空、只剩白底 */
