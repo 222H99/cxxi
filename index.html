@@ -3568,7 +3568,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v229';
+const APP_VER = 'v230';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9695,6 +9695,10 @@ function bindKbState() {
   vv.addEventListener('scroll', function () { kbSettle(apply); });
   window.addEventListener('scroll', function () { try { apply(true); } catch (e) { } }, { passive: true });
   /* 发送、失焦、切页都把抬升清掉，避免键盘收起后回复栏还停在半空 */
+  document.addEventListener('focusin', function (e) {
+    /* 用户又点进来打字：解除「贴底不抬升」的状态，恢复正常跟随键盘 */
+    if (e.target && e.target.id === 'xpText') { window.__xpNoLift = false; window.__xpSuppress = false; }
+  });
   document.addEventListener('focusout', function (e) {
     if (e.target && e.target.id === 'xpText') {
       try {
@@ -9757,6 +9761,34 @@ function bindPostKb() {
   const apply = function (quiet) {
     const el = document.getElementById('xpInput');
     if (!el) return;
+    /* 刚发完、等键盘收起来的这段时间：条保持收起且绝不抬升，
+       否则键盘没收掉时它会被抬到半空（用户看到的「发完还悬在上面」就是它） */
+    let openNow = false;
+    try {
+      const phBox = document.querySelector('.phone');
+      const appB = phBox ? phBox.getBoundingClientRect().bottom : window.innerHeight;
+      openNow = (appB - ((vv.offsetTop || 0) + vv.height)) > 80;
+    } catch (e) { openNow = (window.innerHeight - ((vv.offsetTop || 0) + vv.height)) > 80; }
+    if (window.__xpSuppress) {
+      if (openNow) {
+        if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
+        try { el.style.display = 'none'; } catch (e) { }
+        return;
+      }
+      window.__xpSuppress = false;
+      try { el.style.display = ''; el.classList.add('show'); } catch (e) { }
+      lockWinScroll();
+      try { window.scrollTo(0, 0); } catch (e) { }
+    }
+    /* 发完把条放回底部、但键盘还赖着没收：这段时间保持「贴底、不抬升」，
+       等键盘真收了或者用户又点进来打字，才恢复正常抬升 */
+    if (window.__xpNoLift) {
+      if (openNow) {
+        if (lift !== 0) { lift = 0; document.documentElement.style.setProperty('--xp-lift', '0px'); }
+        return;
+      }
+      window.__xpNoLift = false;
+    }
     lockWinScroll();
     const pg = document.getElementById('pagePost');
     const onPost = !!(pg && pg.classList.contains('show'));
@@ -10046,16 +10078,12 @@ function xpBarReset() {
   document.body.classList.remove('kb-on');
   if (inp) { inp.value = ''; inp.placeholder = '发布你的回复'; }
   if (!box) return;
-  /* 关键顺序：先在「还看得见」的时候失焦，iOS 这一步才会真的把键盘收起来；
-     以前的顺序是先 display:none 再 blur，元素已经不可见时 blur 不生效，键盘就赖着不收 */
+  /* 先在还看得见的时候失焦（iOS 这一步才收键盘），再临时只读 + 焦点扔给屏幕外空 div，双保险 */
   try { if (inp) inp.blur(); } catch (e) { }
-  /* iOS WKWebView 里单靠 blur() 经常按不掉键盘：临时只读 + 把焦点扔给一个不可输入的占位 div，
-     两道一起做，键盘才会真的收起（用户反馈的「发完框不回原位」就是键盘赖着不收） */
   try { if (inp) inp.setAttribute('readonly', 'readonly'); } catch (e) { }
   setTimeout(function () { try { if (inp) inp.removeAttribute('readonly'); } catch (e) { } }, 420);
-  let sink = null;
   try {
-    sink = document.createElement('div');
+    const sink = document.createElement('div');
     sink.tabIndex = -1;
     sink.setAttribute('aria-hidden', 'true');
     sink.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
@@ -10063,19 +10091,24 @@ function xpBarReset() {
     sink.focus();
     setTimeout(function () { try { sink.remove(); } catch (e) { } }, 900);
   } catch (e) { }
-  setTimeout(function () { try { box.style.display = 'none'; } catch (e) { } }, 80);
+  /* 标记「发完待复位」：这段时间 apply() 不抬升、条保持收起 */
+  window.__xpSuppress = true;
+  setTimeout(function () { try { if (window.__xpSuppress) box.style.display = 'none'; } catch (e) { } }, 70);
   const kbOpen = function () {
     try {
       const vv = window.visualViewport;
       if (!vv) return false;
-      return (window.innerHeight - vv.height - (vv.offsetTop || 0)) > 80;
+      const phBox = document.querySelector('.phone');
+      const appB = phBox ? phBox.getBoundingClientRect().bottom : window.innerHeight;
+      return (appB - ((vv.offsetTop || 0) + vv.height)) > 80;
     } catch (e) { return false; }
   };
-  const back = function () {
+  const restore = function () {
+    window.__xpSuppress = false;
+    window.__xpNoLift = kbOpen();
     try {
       box.style.display = '';
       box.classList.add('show');
-      box.style.bottom = '';
       document.documentElement.style.setProperty('--xp-lift', '0px');
       document.documentElement.style.setProperty('--kb-h', '0px');
       document.body.classList.remove('kb-on');
@@ -10083,19 +10116,17 @@ function xpBarReset() {
       try { window.scrollTo(0, 0); } catch (e3) { }
       const ae = document.activeElement;
       if (ae && ae.tagName === 'INPUT') { try { ae.blur(); } catch (e2) { } }
-      /* 放回来后如果焦点又被塞回回复框，再抹一次，否则键盘会跟着又弹起来 */
-      setTimeout(function () { try { if (document.activeElement === inp && !kbOpen()) inp.blur(); } catch (e4) { } }, 120);
     } catch (e) { }
+    try { fitApp(); } catch (e) { }
   };
-  /* 等键盘真的收掉再把回复条放回底部；最多等 1.3 秒，等不到也放回去，绝不让条消失 */
+  /* 键盘真收掉了就立刻放回底部；收不掉最多等 2.4 秒也放回去（放回底部、不悬空） */
   const waitClose = function (n) {
-    if (!kbOpen() || n <= 0) { back(); try { fitApp(); } catch (e) { } return; }
+    if (!kbOpen() || n <= 0) { restore(); return; }
     try { if (inp) inp.blur(); } catch (e) { }
     setTimeout(function () { waitClose(n - 1); }, 160);
   };
-  setTimeout(function () { waitClose(8); }, 260);
-  setTimeout(function () { if (kbOpen()) { try { if (inp) inp.blur(); } catch (e) { } } try { fitApp(); } catch (e) { } }, 1100);
-  setTimeout(function () { try { fitApp(); } catch (e) { } }, 1600);
+  setTimeout(function () { waitClose(11); }, 280);
+  setTimeout(function () { if (window.__xpSuppress) restore(); }, 2600);
 }
 /* ---------- 别人的主页（联系人主页） ---------- */
 /* 点头像 / 名字进对方主页：整站统一走这一处，别让「点卡片进帖子」抢先 */
