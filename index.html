@@ -3574,7 +3574,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v247';
+const APP_VER = 'v248';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -6475,7 +6475,7 @@ async function batchImportCards() {
 }
 /* 点一行：改文字 / 换分组 / 删除 */
 async function editCard(id) {
-  const c = S.cards.find(x => x.id === id);
+  const c = S.cards.find(x => x.id === id) || (S.allCards || []).find(x => x.id === id);
   if (!c) return;
   const v = await actionSheet([
     { label: '修改文字', value: 'edit', icon: 'card' },
@@ -6505,7 +6505,7 @@ async function moveCards(ids) {
   const gid = await pickGroup(kind, '移入分组');
   if (!gid) return;
   for (const id of ids) {
-    const c = S.cards.find(x => x.id === id);
+    const c = S.cards.find(x => x.id === id) || (S.allCards || []).find(x => x.id === id);
     if (!c) continue;
     c.groupId = gid;
     await dbPut('cards', c);
@@ -8451,11 +8451,25 @@ function manageGroup(gid) {
     } else {
       const ok = await modalChoose({ title: '删除「' + g.name + '」？', desc: '分组里的字卡会一起删除。', options: [{ label: '删除', value: true }] });
       if (!ok) return;
-      const list = S.cards.filter(c => c.groupId === gid);
+      /* 删分组必须连内存里的全库一起清：回复只认 S.allCards，只清 S.cards 会让这组卡「删了还在发」 */
+      const list = (S.allCards || []).filter(c => c.groupId === gid);
       const gTexts = list.map(c => c.text).filter(Boolean);
-      for (const c of list) await dbDel('cards', c.id);
+      for (const c of list) { try { await dbDel('cards', c.id); } catch (e) { } }
       await afterCardsRemoved(gTexts);
-      S.cards = S.cards.filter(c => c.groupId !== gid);
+      S.allCards = (S.allCards || []).filter(c => c.groupId !== gid);
+      S.cards = (S.cards || []).filter(c => c.groupId !== gid);
+      /* 被删的那句话如果还挂在这个会话的「今日字卡」上，一并换掉，别让它留在界面上 */
+      const _cc = currentChat();
+      if (_cc) {
+        let _touched = false;
+        if (_cc.dayCardText && gTexts.some(t => String(t).indexOf(_cc.dayCardText) >= 0 || String(_cc.dayCardText).indexOf(t) >= 0)) {
+          _cc.dayCardText = pickFromPool(dayPool(_cc), '') || ''; _touched = true;
+        }
+        if (_cc.dayMineText && gTexts.some(t => String(t).indexOf(_cc.dayMineText) >= 0 || String(_cc.dayMineText).indexOf(t) >= 0)) {
+          _cc.dayMineText = pickFromPool(dayPool(_cc), _cc.dayCardText || '') || ''; _touched = true;
+        }
+        if (_touched) { try { await dbPut('chats', _cc); } catch (e) { } try { paintDayCard(); } catch (e) { } }
+      }
       await dbDel('groups', gid);
       S.cardGroups = S.cardGroups.filter(x => x.id !== gid);
       if (S.ui.cardGroup === gid) S.ui.cardGroup = 'all';
