@@ -3611,7 +3611,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v254';
+const APP_VER = 'v255';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8271,9 +8271,7 @@ function bindUI() {
   $$('[data-back]').forEach(b => { b.innerHTML = svg('back'); b.onclick = closeTopPage; });
 
   $('#btnMenu').onclick = () => { renderChatInfo(); openPage('pageChatInfo'); };
-  /* v253：顶栏名字也能点开「三点」里的聊天信息；另备一颗真通话按钮给皮肤用（默认隐藏） */
-  const _nmMid = $('#navMid');
-  if (_nmMid && !_nmMid.dataset.tap) { _nmMid.dataset.tap = '1'; _nmMid.onclick = () => { renderChatInfo(); openPage('pageChatInfo'); }; }
+  /* v255：另备一颗真通话按钮给皮肤用（默认隐藏） */
   const _bcCall = $('#btnCall');
   if (_bcCall) _bcCall.onclick = () => { try { openCall({ dir: 'out' }); } catch (e) { } };
 
@@ -8285,7 +8283,8 @@ function bindUI() {
   $('#btnSearchClear').onclick = () => { $('#searchInput').value = ''; doSearch(''); $('#searchInput').focus(); };
   $('#searchInput').oninput = onSearchInput;
   $('#btnMeAva').onclick = () => { S.ui.profileWho = 'me'; renderProfilePage(); openPage('pageProfile'); };
-  $('#navMid').onclick = openTaProfile;
+  /* v255：点名字 = 原来三个点里的「聊天详情」，不再跳到对方资料 */
+  $('#navMid').onclick = () => { renderChatInfo(); openPage('pageChatInfo'); };
 
   /* 兜底：如果遮罩残留（面板已关但遮罩还在），任何一次点按先把它清掉，避免整屏点不动 */
   document.addEventListener('pointerdown', function () {
