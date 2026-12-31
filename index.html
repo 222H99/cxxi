@@ -3503,12 +3503,75 @@ try { exports.GifWriter = GifWriter; exports.GifReader = GifReader } catch(e) {}
 
 </script>
 <script>
-/* PWA：注册 Service Worker（sw2.js 走网络优先，打开就是最新版）
-   updateViaCache:'none' 让浏览器每次都真去拉 sw2.js，不被 HTTP 缓存拖住 */
-function pwaHardReload(tag) {
-  const u = location.pathname + '?r=' + Date.now() + (tag ? '&v=' + encodeURIComponent(tag) : '');
-  location.replace(u);
+/* PWA 更新策略：每次打开 / 回到前台 / 进出聊天都静默比对一次版本，有新版本自己换好。
+   全程带超时、绝不删缓存、绝不换 URL（?r= 那种换址最容易白屏卡住），网络差就安静地等下回。 */
+function updReload() {
+  try {
+    const at = Number(sessionStorage.getItem('updAt') || 0);
+    let n = Number(sessionStorage.getItem('updN') || 0);
+    if (Date.now() - at > 30000) n = 0;      /* 半分钟内算同一轮 */
+    if (n >= 2) return;                       /* 连刷两次还是旧版就停手，等下次进出 */
+    sessionStorage.setItem('updN', String(n + 1));
+    sessionStorage.setItem('updAt', String(Date.now()));
+  } catch (e) { }
+  try { location.reload(); } catch (e) { }
 }
+function pwaHardReload() { updReload(); }     /* 老名字留着兼容 */
+
+function withTimeout(p, ms) {
+  return new Promise(function (res) {
+    let done = false;
+    const t = setTimeout(function () { if (!done) { done = true; res(null); } }, ms);
+    Promise.resolve(p).then(function (v) { if (!done) { done = true; clearTimeout(t); res(v); } },
+      function () { if (!done) { done = true; clearTimeout(t); res(null); } });
+  });
+}
+
+window.__upd = (function () {
+  let busy = false, last = 0, lastSeen = '', again = false;
+  async function remoteVer() {
+    /* 只拉几十字节的 ver.txt，不下载整页 */
+    const r = await withTimeout(fetch('./ver.txt?t=' + Date.now(), { cache: 'no-store' }), 4000);
+    if (!r || !r.ok) return null;
+    const t = await withTimeout(r.text(), 3000);
+    const m = String(t || '').match(/v[0-9]+/);
+    return m ? m[0] : null;
+  }
+  async function pokeSw(forceUpdate) {
+    let reg = window.__swReg;
+    if (!reg) { try { reg = await navigator.serviceWorker.getRegistration(); } catch (e) { } }
+    if (!reg) return null;
+    if (forceUpdate) { try { await withTimeout(reg.update(), 4500); } catch (e) { } }
+    const w = reg.waiting || reg.installing;
+    if (w) { try { w.postMessage('skip-waiting'); } catch (e) { } }
+    return reg;
+  }
+  async function check(force) {
+    if (!('serviceWorker' in navigator) || !document.querySelector('meta[name="pwa"]')) return { skip: true };
+    if (busy) { if (force) again = true; return { busy: true }; }
+    const now = Date.now();
+    if (!force && now - last < 30000) return { skip: true };   /* 30 秒内不重复查 */
+    busy = true; last = now;
+    try {
+      const rv = await remoteVer();
+      if (!rv) return { ok: false, ver: APP_VER };             /* 断网就什么都不动，免得刷成白屏 */
+      lastSeen = rv;
+      if (rv === APP_VER) { await pokeSw(false); return { ok: true, ver: APP_VER, same: true }; }
+      await pokeSw(true);
+      setTimeout(function () { updReload(); }, 2200);          /* SW 没接手也保证换一版 */
+      return { ok: true, ver: rv, update: true };
+    } catch (e) {
+      return { ok: false, ver: APP_VER };
+    } finally {
+      busy = false;
+      if (again) { again = false; setTimeout(function () { check(true); }, 400); }
+    }
+  }
+  return { check: check, reload: updReload, remoteVer: remoteVer, seen: function () { return lastSeen; } };
+})();
+
+/* PWA：注册 Service Worker（sw2.js 页面走网络优先，打开就是最新版）
+   updateViaCache:'none' 让浏览器每次都真去拉 sw2.js，不被 HTTP 缓存拖住 */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && document.querySelector('meta[name="pwa"]')) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw2.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
@@ -3518,63 +3581,36 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
         if (!nw) return;
         nw.addEventListener('statechange', function () {
           if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            try { nw.postMessage('skip-waiting'); } catch (e) {}
+            try { nw.postMessage('skip-waiting'); } catch (e) { }
           }
         });
       });
-      try { reg.update(); } catch (e) {}
-    }).catch(function () {});
-    /* ---- 开屏自查版本：不等 SW 的更新节奏，打开 400ms 就自己比对远端版本 ----
-       远端比本地新 → 清缓存 + 立刻硬刷新，不用再杀两次 App */
-    function verGuard(cb) {
-      let n = 0;
-      try { n = Number(sessionStorage.getItem('verFixN') || 0); } catch (e) { }
-      if (n >= 4) return;
-      try { sessionStorage.setItem('verFixN', String(n + 1)); } catch (e) { }
-      cb();
-    }
-    function checkVer() {
-      /* 只拉一个几十字节的 ver.txt，不去下载整个 776KB 的页面来读版本号 */
-      fetch('./ver.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-        return r.ok ? r.text() : '';
-      }).then(function (txt) {
-        const m = String(txt || '').match(/v[0-9]+/);
-        if (!m) return;
-        let local = '';
-        try { local = APP_VER; } catch (e) { }
-        if (!local || m[0] === local) return;
-        verGuard(function () {
-          (async function () {
-            try { const ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) { }
-            pwaHardReload('ver');
-          })();
-        });
-      }).catch(function () { });
-    }
-    setTimeout(checkVer, 400);
-    setTimeout(checkVer, 2600);
+      try { reg.update(); } catch (e) { }
+    }).catch(function () { });
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloaded) return;
       reloaded = true;
-      /* 正在通话：先把刷新挂起，等挂断后再更新，别把通话刷断 */
+      /* 正在通话：刷新增挂起，等挂断再说，别把通话刷断 */
       try { if (typeof Call !== 'undefined' && Call.on) { window.__pwaReloadPending = true; return; } } catch (e) { }
       try { if (window.__callActive && window.__callActive()) { window.__pwaReloadPending = true; return; } } catch (e) { }
-      /* 30 秒内只允许自动刷新一次，防止来回刷、顺带把锁屏刷出来 */
-      let last = 0;
-      try { last = Number(sessionStorage.getItem('swReloadAt') || 0); } catch (e) { }
-      if (Date.now() - last < 12000) return;
-      try { sessionStorage.setItem('swReloadAt', String(Date.now())); } catch (e) { }
-      pwaHardReload();
+      updReload();
     });
+    /* 每次打开、回到前台都静默对一次版本 */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') window.__upd.check();
+    });
+    window.addEventListener('pageshow', function () { window.__upd.check(); });
+    setTimeout(function () { window.__upd.check(); }, 500);
+    setTimeout(function () { window.__upd.check(); }, 3500);
   });
 }
-  </script>
+</script>
 <script>
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v248';
+const APP_VER = 'v249';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -11657,40 +11693,15 @@ async function fetchRemoteVer() {
 }
 async function checkUpdate() {
   toast('正在检查更新…');
-  const reg = window.__swReg;
   try {
-    /* 1. 先看线上 sw2.js 的版本号，比本地新就直接硬刷新（带 ?r= 参数绕过一切缓存） */
-    const remote = await fetchRemoteVer();
-    if (remote && remote !== APP_VER) {
-      toast('发现新版 ' + remote + '，正在更新…');
-      if (reg) { try { await reg.update(); } catch (e) { } }
-      setTimeout(function () { pwaHardReload(remote); }, 600);
-      return;
-    }
-    /* 2. 版本号一致，再让 SW 自己 check 一次（可能只是缓存旧页面） */
-    if (reg) {
-      await reg.update().catch(function () { });
-      await new Promise(function (r) { setTimeout(r, 900); });
-      const waiting = reg.waiting || reg.installing;
-      if (waiting) {
-        toast('发现新版本，正在切换…');
-        try { waiting.postMessage('skip-waiting'); } catch (e) { }
-        let done = false;
-        navigator.serviceWorker.addEventListener('controllerchange', function () { done = true; });
-        setTimeout(function () { if (!done) pwaHardReload(); }, 2200);
-        return;
-      }
-      /* 3. 没新 SW，但页面可能被旧缓存卡住：强制再走一次网络 */
-      if (navigator.serviceWorker.controller) {
-        toast('页面已刷新，正在拉最新内容…');
-        setTimeout(function () { pwaHardReload(); }, 500);
-        return;
-      }
-    }
-    toast('已是最新版本 ' + APP_VER);
+    const r = await withTimeout(window.__upd.check(true), 9000);
+    if (!r) { toast('检查超时，稍后再试'); return; }
+    if (r.update) { toast('发现新版 ' + r.ver + '，正在更新…', 2200); return; }
+    if (r.ok && r.same) { toast('已是最新版本 ' + APP_VER); return; }
+    toast('没连上网络，稍后再试');
   } catch (e) { toast('检查失败，稍后再试'); }
 }
-/* 卡在旧版时的终极手段：注销所有 SW、清空所有 cache，再带参数重新打开 */
+/* 卡在旧版时的终极手段：注销所有 SW、清空所有 cache，再原地重开 */
 async function nukeAndReload() {
   toast('正在清掉旧缓存…', 2400);
   try {
@@ -11705,27 +11716,13 @@ async function nukeAndReload() {
       for (let i = 0; i < ks.length; i++) { try { await caches.delete(ks[i]); } catch (e) { } }
     }
   } catch (e) { }
-  setTimeout(function () {
-    try { location.replace(location.pathname + '?fresh=' + Date.now()); } catch (e) { location.reload(); }
-  }, 420);
+  setTimeout(function () { try { location.reload(); } catch (e) { } }, 300);
 }
 /* 打开页面后自己比对一次线上版本：装到主屏幕的老版本也能被拽上来 */
 function autoVersionCheck() {
   if (!document.querySelector('meta[name="pwa"]')) return;   /* 只在 PWA 版里跑 */
-  setTimeout(async function () {
-    try {
-      let last = 0;
-      try { last = Number(sessionStorage.getItem('verCheckedAt') || 0); } catch (e) { }
-      if (Date.now() - last < 10 * 60 * 1000) return;
-      const remote = await fetchRemoteVer();
-      if (!remote || remote === APP_VER) return;
-      try { if (typeof Call !== 'undefined' && Call.on) return; } catch (e) { }
-      try { sessionStorage.setItem('verCheckedAt', String(Date.now())); } catch (e) { }
-      toast('发现新版 ' + remote + '，正在更新…', 2200);
-      if (window.__swReg) { try { await window.__swReg.update(); } catch (e) { } }
-      setTimeout(function () { pwaHardReload(remote); }, 800);
-    } catch (e) { }
-  }, 2200);
+  if (!window.__upd) return;
+  try { window.__upd.check(); } catch (e) { }
 }
 function showAbout() {
   modalChoose({
@@ -11755,12 +11752,15 @@ async function openChat(id) {
   if (chat && chat.unread) { chat.unread = 0; await dbPut('chats', chat); }
   renderTabbar(); renderChatList();
   $('#vChat').classList.add('show');
+  try { window.__upd && window.__upd.check(); } catch (e) { }
   renderNav(); renderChatAll();
   try { paintBgStickers(); } catch (e) { }
   setTimeout(function () { scrollBottom(); }, 60);
 }
 function closeChat() {
   try { closeBgStkEditor(); } catch (e) { }
+  /* 每次退出聊天顺手对一次版本（30 秒内自动去重），下次进来就是新的 */
+  try { window.__upd && window.__upd.check(); } catch (e) { }
   /* 退出聊天一律把键盘抬升清零：否则 --kb-lift 留着残值，输入条会被往下推、底栏看不全 */
   try {
     document.documentElement.style.setProperty('--kb-lift', '0px');
