@@ -1114,6 +1114,8 @@ body[data-ink-on] .xs{color:var(--ink-2,#8A9099) !important}
 .xp-ctx{font-size:14px;line-height:1.5;color:#0F1419;margin-top:4px;white-space:pre-wrap;word-break:break-word}
 .xp-cbar{display:flex;align-items:center;gap:20px;margin-top:7px;font-size:11.5px;color:#6E767D}
 .xp-cbar span{display:flex;align-items:center;gap:4px}
+.xp-cbar button{display:flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:inherit;font:inherit;cursor:pointer}
+.xp-cbar button.on,.xp-cbar button.on .ico{color:#ED4956 !important}
 .xp-crep{background:transparent;border:0;color:#6E767D;font-size:11.5px;padding:0;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .xp-reps{margin:0 16px 6px 60px;padding-left:12px;border-left:1.5px solid rgba(0,0,0,.08)}
 .xp-rep{position:relative;display:flex;gap:8px;padding:9px 0 9px}
@@ -3566,7 +3568,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v241';
+const APP_VER = 'v242';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9539,6 +9541,43 @@ function refreshCmts(p) {
     else renderDiscover();
   } catch (e) { }
 }
+function cLiked(c) { return !!(c && Array.isArray(c.likes) && c.likes.indexOf('me') >= 0); }
+function cRted(c) { return !!(c && Array.isArray(c.rts) && c.rts.indexOf('me') >= 0); }
+function cFaved(c) { return !!(c && c.fav === true); }
+/* 评论也能点赞 / 转发 / 收藏：跟帖子一样落在自己的字段上，跟着 feed 一起存 */
+async function toggleCmtLike(p, cid) {
+  const c = findCmt(p.comments, cid); if (!c) return;
+  c.likes = Array.isArray(c.likes) ? c.likes : [];
+  const i = c.likes.indexOf('me');
+  if (i >= 0) c.likes.splice(i, 1); else c.likes.push('me');
+  await saveFeed();
+}
+async function toggleCmtRepost(p, cid) {
+  const c = findCmt(p.comments, cid); if (!c) return;
+  c.rts = Array.isArray(c.rts) ? c.rts : [];
+  const i = c.rts.indexOf('me');
+  if (i >= 0) {
+    c.rts.splice(i, 1);
+    S.feed.posts = (S.feed.posts || []).filter(x => !(x.side === 'me' && x.rtCmt === cid));
+    await saveFeed(); toast('已取消转发');
+  } else {
+    c.rts.push('me');
+    const nm = (c.side === 'me') ? (S.settings.myName || '我') : cmtNameOf(c.side);
+    S.feed.posts.push({ id: uid(), side: 'me', rtOf: p.id, rtCmt: cid, text: '转发了 @' + nm + ' 的评论：' + String(c.text || ''), img: null, ts: Date.now(), likes: [], comments: [], favs: [], rts: [] });
+    await saveFeed(); toast('已转发到你的主页');
+  }
+}
+async function toggleCmtFav(p, cid) {
+  const c = findCmt(p.comments, cid); if (!c) return;
+  if (c.fav === true) {
+    c.fav = false;
+    S.feed.favs = (S.feed.favs || []).filter(f => f.text !== String(c.text || '').trim());
+    await saveFeed(); toast('已取消收藏');
+  } else {
+    c.fav = true;
+    await addFav(c.text);
+  }
+}
 function cmtNameOf(side) { return side === 'me' ? (S.settings.myName || '我') : (S.settings.taName || 'TA'); }
 function countTaCmts(list) {
   let n = 0;
@@ -10000,10 +10039,10 @@ function renderPostPage(pid) {
       '<div class="xp-ctx">' + (toName ? '<span class="xp-cre">回复 @' + esc(toName) + '：</span>' : '') + esc(c.text || '') + '</div>' +
       '<div class="xp-cbar">' +
         '<button class="xp-crep" data-cr="' + cid + '">' + svg('chat') + '回复</button>' +
-        '<span>' + svg('repeat') + hashN(cid + 'r', 0, 40) + '</span>' +
-        '<span>' + svg('heart') + hashN(cid + 'l', 1, 90) + '</span>' +
+        '<button data-crt="' + cid + '" class="' + (cRted(c) ? 'on' : '') + '">' + svg('repeat') + (hashN(cid + 'r', 0, 40) + (cRted(c) ? 1 : 0)) + '</button>' +
+        '<button data-clc="' + cid + '" class="' + (cLiked(c) ? 'on' : '') + '">' + svg('heart') + (hashN(cid + 'l', 1, 90) + (cLiked(c) ? 1 : 0)) + '</button>' +
         '<span>' + svg('data') + hashN(cid + 'v', 40, 3000) + '</span>' +
-        '<span>' + svg('star') + hashN(cid + 'f', 0, 20) + '</span>' +
+        '<button data-cfc="' + cid + '" class="' + (cFaved(c) ? 'on' : '') + '">' + svg('star') + (hashN(cid + 'f', 0, 20) + (cFaved(c) ? 1 : 0)) + '</button>' +
       '</div></div></div>';
   };
   const collectReps = function (list, out) {
@@ -10070,6 +10109,32 @@ function renderPostPage(pid) {
       e.stopPropagation();
       const who = el.dataset.cuser;
       if (who && personOf(who)) openUserPage(who);
+    };
+  });
+  /* 评论上的点赞 / 转发 / 收藏：点完原地重画，滚动位置保持不动 */
+  const reRender = function () {
+    const b = document.getElementById('postBody');
+    const top = b ? b.scrollTop : 0;
+    renderPostPage(pid);
+    const b2 = document.getElementById('postBody');
+    if (b2) b2.scrollTop = top;
+  };
+  $$('#postBody [data-clc]').forEach(function (el) {
+    el.onclick = async function (e) {
+      e.stopPropagation();
+      await toggleCmtLike(p, el.dataset.clc); reRender();
+    };
+  });
+  $$('#postBody [data-crt]').forEach(function (el) {
+    el.onclick = async function (e) {
+      e.stopPropagation();
+      await toggleCmtRepost(p, el.dataset.crt); reRender(); renderFeed();
+    };
+  });
+  $$('#postBody [data-cfc]').forEach(function (el) {
+    el.onclick = async function (e) {
+      e.stopPropagation();
+      await toggleCmtFav(p, el.dataset.cfc); reRender();
     };
   });
   $$('#postBody [data-cr]').forEach(function (el) {
