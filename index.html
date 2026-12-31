@@ -3568,7 +3568,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v242';
+const APP_VER = 'v243';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4011,7 +4011,11 @@ function msgNode(m) {
     return wrap;
   }
   let inner = '';
-  let nameHTML = (m.side === 'ta' && _memName) ? '<div class="msg-name">' + esc(_memName) + '</div>' : '';
+  /* 两边的名字都显示（以前只有群里的成员名才显示）：单聊用备注/昵称，我的用自己的昵称 */
+  const _nameTxt = (m.side === 'me')
+    ? (s.myName || '我')
+    : (_memName || chatRemark(currentChat()) || s.taName || 'TA');
+  let nameHTML = _nameTxt ? '<div class="msg-name">' + esc(_nameTxt) + '</div>' : '';
   const qc = currentChat();
   const qline = m.quote ? '<div class="msg-q qjump" data-qid="' + esc(m.quote.id || '') + '">' + svg('reply', 'xs') +
     '<span class="qname">' + esc(m.quote.name || (m.side === 'me' ? '对方' : (m.memberName || chatRemark(qc)))) + '：</span>' +
