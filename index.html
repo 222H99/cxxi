@@ -236,6 +236,7 @@ img{display:block}
 .nav-status .dots::after{content:'';animation:dots 1.2s steps(4,end) infinite}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:'...'}}
 
+.chat-head{display:none}
 .msgs{
   flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
   padding:12px 12px 6px;background:var(--bg);background-size:cover;background-position:center;
@@ -2199,6 +2200,11 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
         <button class="icon-btn" id="btnMenu" aria-label="更多"></button>
       </header>
 
+      <div class="chat-head" id="chatHead">
+        <div class="ch-avas" id="chAvas"></div>
+        <div class="ch-note" id="chNote"></div>
+      </div>
+
       <div class="msgs" id="msgs">
         <div class="empty" id="emptyHint">
           <div class="big">还没有聊天</div>
@@ -3568,7 +3574,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v243';
+const APP_VER = 'v244';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4096,8 +4102,43 @@ function chatMoreNode(hidden, fromDb) {
   };
   return b;
 }
+/* 聊天页顶部的「双头像 + 一行文案」卡片：头像取站点自己的（我 + 对方），
+   文案可编辑、跟会话走；默认隐藏，皮肤里写 .chat-head{display:flex} 才显示 */
+function paintChatHead() {
+  const box = document.getElementById('chatHead');
+  if (!box) return;
+  const c = currentChat() || {};
+  const s = S.settings || {};
+  const avas = document.getElementById('chAvas');
+  if (avas) {
+    avas.innerHTML = igAvaHTML(s.myAvatar, s.myName || '我', 'ch-a', '') +
+                     igAvaHTML(c.avatar, (c.nick || c.name) || s.taName || 'TA', 'ch-a', c.id || '');
+  }
+  const nt = document.getElementById('chNote');
+  if (nt) {
+    const t = String(c.headNote || '').trim();
+    nt.textContent = t || '点一下，写一句话';
+    nt.classList.toggle('is-ph', !t);
+  }
+}
+function bindChatHead() {
+  const nt = document.getElementById('chNote');
+  if (!nt || nt.__bound) return;
+  nt.__bound = true;
+  nt.onclick = async function () {
+    const c = currentChat();
+    if (!c) return;
+    const v = await modalPrompt({ title: '这一行文案', desc: '显示在聊天页顶部，跟着这个会话走', value: c.headNote || '', placeholder: '比如：今天也要好好吃饭', okText: '保存' });
+    if (v === null || v === undefined) return;
+    c.headNote = String(v).trim().slice(0, 80);
+    await dbPut('chats', c);
+    paintChatHead();
+    toast(c.headNote ? '已保存' : '已清空');
+  };
+}
 function renderChatAll(keepScroll) {
   quoteJumpBind();
+  try { paintChatHead(); bindChatHead(); } catch (e) { }
   const box = msgsEl();
   if (renderChatAll._cid !== S.chatId) { renderChatAll._cid = S.chatId; chatWin = CHAT_WINDOW; }
   const prevTop = box.scrollTop;
