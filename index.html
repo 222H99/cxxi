@@ -2198,6 +2198,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
           <div class="nav-status" id="navStatus">在线</div>
         </div>
         <button class="icon-btn" id="btnMenu" aria-label="更多"></button>
+        <button class="icon-btn" id="btnCall" aria-label="通话" style="display:none"></button>
       </header>
 
       <div class="chat-head" id="chatHead">
@@ -3610,7 +3611,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v252';
+const APP_VER = 'v254';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7209,6 +7210,7 @@ function renderMorePanel() {
   const p = $('#panel');
   p.innerHTML = '<div class="more-grid">' +
     '<button class="more-item" data-m="photo"><span class="sq">' + svg('image', 'sm') + '</span>相册</button>' +
+    '<button class="more-item" data-m="emoji"><span class="sq">' + svg('emoji', 'sm') + '</span>表情</button>' +
     '<button class="more-item" data-m="sticker"><span class="sq">' + svg('sticker', 'sm') + '</span>表情包</button>' +
     '<button class="more-item" data-m="red"><span class="sq">' + svg('red', 'sm') + '</span>红包</button>' +
     '<button class="more-item" data-m="survey"><span class="sq">' + svg('survey', 'sm') + '</span>问卷</button>' +
@@ -7220,6 +7222,7 @@ function renderMorePanel() {
     const m = b.dataset.m;
     closePanel();
     if (m === 'photo') $('#filePhoto').click();
+    if (m === 'emoji') { togglePanel('emoji'); }
     if (m === 'sticker') { renderStickersPage(); openPage('pageStickers'); }
     if (m === 'cards') { S.ui.cardGroup = 'all'; openCardLib(); }
     if (m === 'data') { renderDataPage(); openPage('pageData'); }
@@ -8268,6 +8271,11 @@ function bindUI() {
   $$('[data-back]').forEach(b => { b.innerHTML = svg('back'); b.onclick = closeTopPage; });
 
   $('#btnMenu').onclick = () => { renderChatInfo(); openPage('pageChatInfo'); };
+  /* v253：顶栏名字也能点开「三点」里的聊天信息；另备一颗真通话按钮给皮肤用（默认隐藏） */
+  const _nmMid = $('#navMid');
+  if (_nmMid && !_nmMid.dataset.tap) { _nmMid.dataset.tap = '1'; _nmMid.onclick = () => { renderChatInfo(); openPage('pageChatInfo'); }; }
+  const _bcCall = $('#btnCall');
+  if (_bcCall) _bcCall.onclick = () => { try { openCall({ dir: 'out' }); } catch (e) { } };
 
   $('#btnMenu2').onclick = openPlusSheet;
   $('#menuCancel').onclick = () => closeSheet($('#sheetMenu'));
