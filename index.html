@@ -3610,7 +3610,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v251';
+const APP_VER = 'v252';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -7610,28 +7610,44 @@ function renderBeautyPage() {
     '</div></div>';
 
   const bind3 = (pfx, taId, key, extra) => {
+    /* v252：先让样式立即生效，再落盘；落盘失败也要把结果说出来，不能静默失败 */
+    const saveCss = async (okMsg) => {
+      try { await persistSettings(); toast(okMsg); }
+      catch (e) { toast(okMsg + '（但没存进手机存储）'); }
+    };
     $('#' + pfx + 'Apply').onclick = async () => {
       S.settings[key] = String($('#' + taId).value || '').slice(0, 120000);
-      await persistSettings(); applyBeautyCss(); if (extra) extra();
-      toast(S.settings[key] ? '已生效' : '已清空');
+      applyBeautyCss(); if (extra) extra();
+      await saveCss(S.settings[key] ? '已生效' : '已清空');
     };
     $('#' + pfx + 'Clear').onclick = async () => {
       $('#' + taId).value = ''; S.settings[key] = '';
-      await persistSettings(); applyBeautyCss(); if (extra) extra(); toast('已清空');
+      applyBeautyCss(); if (extra) extra();
+      await saveCss('已清空');
     };
     $('#' + pfx + 'Pick').onclick = () => importCssFile(async function (t) {
       $('#' + taId).value = t;
       S.settings[key] = t.slice(0, 120000);
-      await persistSettings(); applyBeautyCss(); if (extra) extra();
-      toast('已导入并生效');
+      applyBeautyCss(); if (extra) extra();
+      await saveCss('已导入并生效');
     });
   };
   bind3('bub', 'bubCssIn', 'bubbleCss', function () { renderChatAll(true); });
   bind3('chat', 'chatCssIn', 'chatCss', function () { renderChatAll(true); });
   bind3('ui', 'uiCssIn', 'uiCss', function () { applySkin(); });
   bind3('font', 'fontCssIn', 'fontCss', function () { applyFontFace(); });
+  /* v252：字体栏「清空」原来紧跟着被这行覆盖成 clearFontFile（只删字体文件），
+     文本框里的 CSS 永远清不掉 —— 这就是「点了清空没反应」的原因。
+     现在合成一次动作：清 CSS + 删字体文件 + 重渲染。 */
   const fc = $('#fontClear');
-  if (fc) fc.onclick = clearFontFile;
+  if (fc) fc.onclick = async () => {
+    const box = $('#fontCssIn');
+    if (box) box.value = '';
+    S.settings.fontCss = '';
+    await clearFontFile();
+    applyBeautyCss();
+    toast('已清空字体栏（CSS 与字体文件）');
+  };
 
   $('#beautyExport').onclick = () => {
     const d = String($('#bubCssIn').value || '').trim();
@@ -7653,8 +7669,11 @@ function renderBeautyPage() {
     S.settings.skin.bgColor = DEFAULT_SETTINGS.skin.bgColor;
     S.settings.chatRad = 6; S.settings.chatFont = 16; S.settings.bubbleShape = 'round';
     S.settings.bubbleCss = ''; S.settings.chatCss = ''; S.settings.uiCss = '';
+    /* v252：恢复默认必须连「字体」栏一起清，之前漏了它，所以点了还是老样子 */
+    S.settings.fontCss = '';
+    if (S.settings.fontAsset) { try { await clearFontFile(); } catch (e) { } }
     await persistSettings(); applySkin(); applyBeautyCss(); renderChatAll(true); renderBeautyPage();
-    toast('已恢复默认外观');
+    toast('已恢复默认外观（含字体栏）');
   };
 }
 const BUILTIN_STYLES = [
