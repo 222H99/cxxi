@@ -3610,7 +3610,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v250';
+const APP_VER = 'v251';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -6487,6 +6487,24 @@ function splitCardLine(line) {
   if (!gname || /[，。！？、；：,.!?;:]/.test(gname)) return { g: null, text: String(line || '') };
   return { g: gname, text: m[2].trim() };
 }
+/* 把一大段文本切成一行一条。三种换行都认（\n / \r / \u2028）。
+   整段被压成一行时：句末标点 ≥2 个就按句切开；只有逗号的超长行也按逗号切，绝不整段塞成一张卡 */
+function splitImportLines(raw) {
+  const txt = String(raw == null ? '' : raw)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029]/g, '\n')
+    .replace(/\u00a0/g, ' ');
+  let arr = txt.split('\n').map(stripListMark).filter(Boolean);
+  if (arr.length === 1) {
+    const one = arr[0];
+    const ends = (one.match(/[。！？!?；;]/g) || []).length;
+    let parts = [];
+    if (ends >= 2) parts = (one.match(/[^。！？!?；;]+[。！？!?；;]?/g) || []).map(stripListMark).filter(Boolean);
+    else if (one.length >= 40 && (one.match(/[，,]/g) || []).length >= 5) parts = (one.match(/[^，,]+[，,]?/g) || []).map(stripListMark).filter(Boolean);
+    if (parts.length > 1) arr = parts;
+  }
+  return arr;
+}
 async function batchImportCards() {
   const kind = S.ui.cardKind || 'chat';
   const cid = cardChatId() || (S.chats[0] || {}).id || '';
@@ -6499,8 +6517,17 @@ async function batchImportCards() {
     multiline: true, rows: 8, okText: '导入'
   });
   if (raw === null) return;
-  const lines = String(raw).split(/[\n\r]+/).map(stripListMark).filter(Boolean);
+  const lines = splitImportLines(raw);
   if (!lines.length) return toast('没有可导入的内容');
+  if (lines.length > 2) {
+    const ok = await modalChoose({
+      title: '确认导入 ' + lines.length + ' 条？',
+      desc: '一行一条，下面是分好的样子：' + lines.slice(0, 3).map(function (t) { return '「' + t + '」'; }).join(' / ') +
+        (lines.length > 3 ? ' / 其余 ' + (lines.length - 3) + ' 条…' : ''),
+      options: [{ label: '导入', value: true, primary: true }]
+    });
+    if (!ok) return;
+  }
   const kindOf = {}; S.cardGroups.forEach(g => { kindOf[g.id] = groupKind(g); });
   const exist = new Set(S.allCards.filter(c => c.chatId === cid && ((kindOf[c.groupId] || 'chat') === kind)).map(c => norm(c.text)));
   let add = 0, skip = 0, newGroups = 0;
@@ -6714,7 +6741,7 @@ async function importCardsJSON(file) {
       });
     }
   } else if (!data && raw) {
-    pushList(raw.split(/\r?\n/));
+    pushList(splitImportLines(raw));
   }
   if (!buckets.length) return toast('文件里没读到字卡，格式：一行一句，或 {"cards":["…"]}');
 
