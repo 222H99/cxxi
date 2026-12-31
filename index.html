@@ -3574,7 +3574,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v246';
+const APP_VER = 'v247';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9833,7 +9833,10 @@ function bindKbState() {
     const appB = phEl2 ? Math.round(phEl2.getBoundingClientRect().bottom) : Math.round(window.innerHeight);
     const cov = appB - visBottom;
     const want2 = (bar && focused && cov > 20) ? Math.min(Math.round(window.innerHeight * 0.85), cov) : 0;
-    if (want2 !== lift) {
+    /* 除了内部状态，还要比对变量真实值：别的地方改过 --kb-lift 时内部 lift 可能已经是 0，
+       只比内部值就会留下残值，退出聊天后输入条停在下方、底栏看不见 */
+    const curVar = Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb-lift')) || 0);
+    if (want2 !== lift || curVar !== want2) {
       lift = want2;
       document.documentElement.style.setProperty('--kb-lift', lift + 'px');
     }
@@ -11744,6 +11747,12 @@ async function openChat(id) {
 }
 function closeChat() {
   try { closeBgStkEditor(); } catch (e) { }
+  /* 退出聊天一律把键盘抬升清零：否则 --kb-lift 留着残值，输入条会被往下推、底栏看不全 */
+  try {
+    document.documentElement.style.setProperty('--kb-lift', '0px');
+    document.documentElement.style.setProperty('--kb-h', '0px');
+    document.body.classList.remove('kb-on');
+  } catch (e) { }
   $('#vChat').classList.remove('show');
   closePanel();
   $('#input').blur();
