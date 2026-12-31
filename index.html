@@ -3566,7 +3566,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v240';
+const APP_VER = 'v241';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -9594,14 +9594,9 @@ $('#xpText') && ($('#xpText').placeholder = '发布你的回复');
     S.ui.cmtAt = 0;
     inp.placeholder = '发布你的回复';
   };
-  inp.addEventListener('pointerdown', function () {
-    if (S.ui.cmtAt && Date.now() - S.ui.cmtAt < 500) return;   /* 刚点回复进来的，别清 */
-    backToNew();
-  }, true);
-  inp.addEventListener('focus', function () {
-    if (S.ui.cmtAt && Date.now() - S.ui.cmtAt < 500) return;
-    backToNew();
-  });
+  /* 以前这里一碰输入框就把「回复谁」清掉，导致回复楼中楼时另开一楼：
+     用户在输入框里点一下定位光标，目标就没了。现在只在发送完（xpBarReset）才清 */
+  void backToNew;
 })();
 /* 整站不跟着键盘滑动：iOS 聚焦回复框时会把整个页面顶上去，这里拉回原位 */
 (function () {
@@ -9636,6 +9631,15 @@ function fitApp() {
   /* 记下「没有键盘时的真实高度」：键盘收起后 WebView 有时不还原 innerHeight，
      拿这个最大值兜住，页面才不会在底部留一大片白 */
   if (ih > (fitApp._full || 0)) fitApp._full = ih;
+  /* 反过来也要收：某些 WebView 会短时报出一个更大的 innerHeight（横屏、浮层、状态栏收起），
+     一旦把它当成「满屏高度」记下就再也不还，容器比屏幕高，底部输入条就被推到看不见的地方。
+     连续三次「没有键盘且明显比记录的小」才下调，避免键盘弹起时的瞬时值把它改小 */
+  if (!typing && ih > 200 && (fitApp._full || 0) - ih > 80) {
+    fitApp._small = (fitApp._small || 0) + 1;
+    if (fitApp._small >= 3) { fitApp._full = ih; fitApp._small = 0; }
+  } else if (typing || (fitApp._full || 0) - ih <= 80) {
+    fitApp._small = 0;
+  }
   /* 一律用「见过的最大的 layout 高度」：键盘弹起时 iOS/WebView 会把 innerHeight 也一起改小，
      一旦照着它写高度，整个界面（含顶栏/状态栏那圈美化）就被压扁变形。
      键盘只当浮层，容器永远保持满屏，遮挡交给回复条自己贴键盘 */
