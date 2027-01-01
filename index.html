@@ -3611,7 +3611,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v259';
+const APP_VER = 'v260';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4261,7 +4261,8 @@ function appendMessageNode(m, smooth) {
     node.classList.add('cont');
   }
   box.appendChild(node);
-  scrollBottom(smooth);
+  /* 键盘开着时不用平滑滚动：iOS 上平滑动画会被键盘/布局变化打断，消息就停在半路不贴底 */
+  scrollBottom(smooth && !document.body.classList.contains('kb-on'));
 }
 function scrollBottom(smooth) {
   const box = msgsEl();
@@ -9922,11 +9923,24 @@ window.fitApp = fitApp;
 /* 键盘遮挡高度：两套算法取小的那个，既不会把回复栏顶到半空，也不会钻到键盘下 */
 /* iOS 键盘弹起会把整个 webview 往上顶（layout 视口滚动），页面跟着上移就会
    「栏在上面、下面一大片空」；这里把窗口滚动按回 0，页面始终贴住容器 */
+let _lockWinT = 0;
 function lockWinScroll() {
   try {
-    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
-    if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
-    if (document.body.scrollTop) document.body.scrollTop = 0;
+    /* 先量：只有真被滚偏了才复位。无条件 scrollTo 会触发 visualViewport 的 scroll 事件，
+       事件里又会调回这里，于是页面每帧抖一下 */
+    const sx = window.scrollX || 0, sy = window.scrollY || 0;
+    const dh = document.documentElement.scrollTop || 0, bh = document.body.scrollTop || 0;
+    const anyLocal = ['#app', '.app', '.phone', '.views', '#views'].some(function (sel) {
+      const el = document.querySelector(sel);
+      return !!(el && (el.scrollTop || el.scrollLeft));
+    });
+    if (sx < 1 && sy < 1 && dh < 1 && bh < 1 && !anyLocal) return;
+    const now = Date.now();
+    if (now - _lockWinT < 120) return;
+    _lockWinT = now;
+    if (sx > 0.5 || sy > 0.5) window.scrollTo(0, 0);
+    if (dh > 0.5) document.documentElement.scrollTop = 0;
+    if (bh > 0.5) document.body.scrollTop = 0;
     /* scrollIntoView / 键盘都可能把 overflow:hidden 的容器也滚掉一点：
        .app 一被滚，整个页面（含顶栏）就整体上移，这里一并复位 */
     ['#app', '.app', '.phone', '.views', '#views'].forEach(function (sel) {
@@ -9948,9 +9962,12 @@ function measureKb() {
   return kb;
 }
 /* iOS 键盘是动画弹起的，中途的尺寸不是最终值：多算几次，收敛到真实高度 */
+let _kbTimers = [];
 function kbSettle(fn) {
-  [0, 70, 150, 260, 420, 650, 900, 1250].forEach(function (ms) {
-    setTimeout(function () { try { fn(); } catch (e) { } }, ms);
+  /* 事件连发（键盘动画、页面回弹）时清掉上一批，避免几十个定时器一起改布局，看着就是「一直抖」 */
+  _kbTimers.forEach(clearTimeout);
+  _kbTimers = [0, 70, 150, 260, 420, 650, 900, 1250].map(function (ms) {
+    return setTimeout(function () { try { fn(); } catch (e) { } }, ms);
   });
 }
 /* 键盘弹起/收起：给 body 挂 kb-on，输入栏去掉多余的安全区留白 */
@@ -9962,13 +9979,18 @@ function bindKbState() {
      容器随键盘缩就是 0（不抬），容器不缩就抬到键盘正上方，位置永远对 */
   let lift = 0;
   const apply = function () {
+    /* 节流：visualViewport 的 scroll/resize 在 iOS 上会连发，同一个函数不加节流会每帧改布局 → 抖动 */
+    const _t = Date.now();
+    if (_t - (apply._t || 0) < 100) return;
+    apply._t = _t;
     /* 帖子页有自己的测量，这里不要再插手，否则两边互相覆盖 */
     const pg = document.getElementById('pagePost');
     if (pg && pg.classList.contains('show')) return;
     lockWinScroll();
     const kb = measureKb();
     const focused = !!(document.activeElement && document.activeElement.id === 'input');
-    document.body.classList.toggle('kb-on', kb > 40 || focused);
+    const wantKbOn = kb > 40 || focused;
+    if (document.body.classList.contains('kb-on') !== wantKbOn) document.body.classList.toggle('kb-on', wantKbOn);
     document.documentElement.style.setProperty('--kb-h', (kb > 40 ? kb : 0) + 'px');
     const bar = document.getElementById('inputbar');
     const visBottom = (vv.offsetTop || 0) + vv.height;
