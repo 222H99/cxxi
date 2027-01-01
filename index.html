@@ -3611,7 +3611,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v256';
+const APP_VER = 'v257';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3940,7 +3940,7 @@ function applySkin() {
      和 cxxi:statusbar-color=#xxxxxx（主题色/地址栏色） */
   /* 状态栏（电量栏）标记可以从任意一层美化里声明：全局 / 聊天窗口 / 字体，
      只导入「窗口」皮肤也能让电量栏跟着顶栏变色 */
-  const _uiCss = [S.settings.uiCss, S.settings.chatCss, S.settings.fontCss].map(function (x) { return String(x || ''); }).join('\n');
+  const _uiCss = [S.settings.uiCss, S.settings.chatCss, S.settings.fontCss, S.settings.bubbleCss].map(function (x) { return String(x || ''); }).join('\n');
   const _sbDark = /cxxi:statusbar=dark/i.test(_uiCss);
   const _sbCol = (_uiCss.match(/cxxi:statusbar-color=(#[0-9a-fA-F]{3,8})/i) || [])[1] || '';
   const meta = document.querySelector('meta[name=theme-color]');
