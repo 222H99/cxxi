@@ -3611,7 +3611,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v257';
+const APP_VER = 'v258';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -6905,7 +6905,9 @@ function encodeGifFrames(ow, oh, frames, delays) {
   const out = new Uint8Array(cap);
   const gw = new GifWriter(out, ow, oh, { palette: ANIM_PAL, loop: 0 });
   for (let i = 0; i < frames.length; i++) {
-    gw.addFrame(0, 0, ow, oh, frames[i], { transparent: ANIM_TR, delay: Math.max(4, Math.round(delays[i] || 8)), disposal: 1 });
+    /* disposal 必须写 2：每帧都是「已经合成好的整幅画面」，帧里的透明像素意思是「这里该是空的」；
+       写成 1（不处理）解码器就会把空的位置留着上一帧，看上去正是「重影」 */
+    gw.addFrame(0, 0, ow, oh, frames[i], { transparent: ANIM_TR, delay: Math.max(4, Math.round(delays[i] || 8)), disposal: 2 });
   }
   const len = gw.end();
   return new Blob([out.slice(0, len)], { type: 'image/gif' });
@@ -6922,7 +6924,13 @@ async function shrinkAnim(file, MAXSIDE, MAXFRAMES) {
       const r = new GifReader(bytes);
       W = r.width; H = r.height; total = r.numFrames();
       getDelay = function (i) { const f = r.frameInfo(i); return (f.delay || 8) / 100; };
-      frameBox = function (i) { const f = r.frameInfo(i); return [f.left, f.top, f.width, f.height, f.disposal]; };
+      /* omggif 的 frameInfo 里坐标字段是 x / y（早期版本才叫 left / top）；
+         之前这里取 f.left / f.top 一直是 undefined，disposal=2 的清屏循环根本没跑起来，
+         帧与帧就叠在一起 —— 也就是看到的重影 */
+      frameBox = function (i) {
+        const f = r.frameInfo(i);
+        return [Number(f.x) || 0, Number(f.y) || 0, f.width, f.height, f.disposal];
+      };
       blit = function (i, buf) { r.decodeAndBlitFrameRGBA(i, buf); };
     } else {
       /* 动态 WebP 用 ImageDecoder 逐帧取图 */
@@ -6941,36 +6949,41 @@ async function shrinkAnim(file, MAXSIDE, MAXFRAMES) {
     }
     const scale = Math.min(1, MAXSIDE / Math.max(W, H));
     const ow = Math.max(1, Math.round(W * scale)), oh = Math.max(1, Math.round(H * scale));
-    const idx = [];
-    for (let i = 0; i < total; i++) idx.push(i);
     const step = total > MAXFRAMES ? Math.ceil(total / MAXFRAMES) : 1;
-    const picked = idx.filter(function (_, k) { return k % step === 0; });
     const canvas = document.createElement('canvas');
     canvas.width = ow; canvas.height = oh;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const frames = [], delays = [];
     let prev = new Uint8ClampedArray(W * H * 4);
-    let lastBox = null;
-    for (let k = 0; k < picked.length; k++) {
-      const i = picked[k];
+    let lastBox = null, snap = null;
+    /* 逐帧走完（哪怕只输出其中一部分）：帧与帧之间的 disposal 必须一路链下来，
+       否则被跳过的帧既没清屏也没回滚，画出来的就是一层压一层 —— 也就是「重影」 */
+    for (let i = 0; i < total; i++) {
       if (isGif) {
         const box = frameBox(i);
-        const buf = new Uint8ClampedArray(prev);
-        if (lastBox && lastBox[4] === 2) {
-          const [lx, ly, lw, lh] = lastBox;
-          for (let y = ly; y < ly + lh; y++) {
-            if (y < 0 || y >= H) continue;
-            const off = (y * W + lx) * 4;
-            for (let x = 0; x < lw * 4; x++) buf[off + x] = 0;
+        if (lastBox) {
+          if (lastBox[4] === 2) {
+            const [lx, ly, lw, lh] = lastBox;
+            for (let y = ly; y < ly + lh; y++) {
+              if (y < 0 || y >= H) continue;
+              const off = (y * W + lx) * 4;
+              for (let x = 0; x < lw * 4; x++) prev[off + x] = 0;
+            }
+          } else if (lastBox[4] === 3 && snap) {
+            prev.set(snap);   /* disposal=3：退回这一帧画上去之前的样子 */
           }
         }
+        snap = (box[4] === 3) ? new Uint8ClampedArray(prev) : null;
+        const buf = new Uint8ClampedArray(prev);
         blit(i, buf);
         prev = buf;
         lastBox = box;
+        if (i % step) continue;
         const dly = Math.min(50, Math.max(4, getDelay(i) * 100 * step));
         if (enqueueGifFrame(ctx, ow, oh, W, H, buf, frames)) delays.push(dly);
         else if (delays.length) delays[delays.length - 1] = Math.min(300, delays[delays.length - 1] + dly);
       } else {
+        if (i % step) continue;
         const fd = await frameBuf.decode({ frameIndex: i });
         const bmp = fd.image;
         const tmp2 = document.createElement('canvas');
@@ -9319,7 +9332,7 @@ async function toggleFav(p) {
     await saveFeed(); toast('已取消收藏'); renderDiscover();
   } else {
     p.favs.push('me');
-    await addFav(p.text);
+    await addFav(p.text, { src: 'post', by: postAuthor(p).name, postId: p.id, postTs: p.ts || 0 });
   }
 }
 async function toggleRepost(p) {
@@ -9753,7 +9766,7 @@ async function toggleCmtFav(p, cid) {
     await saveFeed(); toast('已取消收藏');
   } else {
     c.fav = true;
-    await addFav(c.text);
+    await addFav(c.text, { src: 'cmt', by: cmtNameOf(c.side), postId: p.id, postTs: c.ts || p.ts || 0 });
   }
 }
 function cmtNameOf(side) { return side === 'me' ? (S.settings.myName || '我') : (S.settings.taName || 'TA'); }
@@ -11584,15 +11597,34 @@ function renderLetterCfg() {
   bindNum('#inLtSlow', 'letterReplySlowSec', function (v) { return clamp(isNaN(v) ? 5 : v, 2, 720) * 60; });
 }
 /* ---------- 收藏 ---------- */
-async function addFav(text) {
+async function addFav(text, meta) {
   const t = String(text || '').trim();
   if (!t) return;
   S.feed.favs = S.feed.favs || [];
   if (S.feed.favs.some(f => f.text === t)) return toast('已经收藏过了');
-  S.feed.favs.unshift({ id: uid(), text: t, ts: Date.now(), from: (currentChat() || {}).name || '' });
+  const m = meta || {};
+  S.feed.favs.unshift({
+    id: uid(), text: t, ts: Date.now(),
+    from: m.from || (currentChat() || {}).name || '',
+    src: m.src || '',                 /* post=动态原帖 / cmt=动态评论 / 空=聊天里收藏 */
+    by: m.by || '',                   /* 原帖作者 */
+    postId: m.postId || '',           /* 原帖 id：点一下能跳回原帖 */
+    postTs: m.postTs || 0             /* 原帖发布时间 */
+  });
   await saveFeed();
   toast('已收藏');
   renderDiscover();
+}
+/* 收藏里那条「原帖」的副标题：动态看作者+原帖日期，聊天看会话名+收藏时间 */
+function favSourceLine(f) {
+  const parts = [];
+  if (f.src === 'post') parts.push('原帖');
+  else if (f.src === 'cmt') parts.push('原帖评论');
+  if (f.by) parts.push(f.by);
+  if (f.postTs) parts.push(xDate(f.postTs) + ' ' + hhmm(f.postTs));
+  else if (f.from) parts.push(f.from);
+  if (!parts.length) parts.push('收藏于 ' + xDate(f.ts));
+  return parts.join(' · ');
 }
 function renderFavs() {
   const body = $('#favBody');
@@ -11602,12 +11634,16 @@ function renderFavs() {
   let html = '<div class="fv-wrap">';
   if (!list.length) html += '<div class="empty-line">还没有收藏<br>聊天里长按消息，或点动态下的收藏</div>';
   list.forEach(function (f) {
-    html += '<div class="fv-row"><div class="fv-tx">' + esc(f.text) + '</div>' +
-      '<div class="fv-meta"><span>' + (f.from ? esc(f.from) + ' · ' : '') + listTime(f.ts) + '</span>' +
+    const live = f.postId && (S.feed.posts || []).some(p => p.id === f.postId);
+    html += '<div class="fv-row"><div class="fv-tx"' + (live ? ' data-fvp="' + f.postId + '"' : '') + '>' + esc(f.text) + '</div>' +
+      '<div class="fv-meta"><span>' + esc(favSourceLine(f)) + (live ? ' · <b style="color:var(--accent)">查看原帖</b>' : '') + '</span>' +
       '<span class="fv-del" data-fv="' + f.id + '">取消收藏</span></div></div>';
   });
   html += '</div>';
   body.innerHTML = html;
+  $$('#favBody [data-fvp]').forEach(function (el) {
+    el.onclick = function () { openPostPage(el.dataset.fvp); };
+  });
   $$('#favBody [data-fv]').forEach(function (el) {
     el.onclick = async function () {
       S.feed.favs = S.feed.favs.filter(x => x.id !== el.dataset.fv);
@@ -12514,16 +12550,38 @@ function beep(kind) {
 }
 /* 发一条系统通知：iOS 主屏版没有 Notification 构造器，必须走 Service Worker */
 async function sendSysNotify(title, body, tag, avUrl) {
-  const opt = { body: String(body || ''), tag: tag || ('wx-' + Date.now()), icon: SITE_ICON, badge: SITE_ICON, silent: false };
-  if (avUrl) opt.image = avUrl;
+  /* 安卓 Chrome 对 data: 形式的 icon 会直接 reject，所以图标一律换成站内真实 PNG 的绝对地址 */
+  let base = '';
+  try { base = new URL('./', location.href).href; } catch (e) { }
+  const ICON = base ? base + 'icons/icon-192.png' : SITE_ICON;
+  const make = function (lv) {
+    const opt = { body: String(body || ''), tag: tag || ('wx-' + Date.now()), silent: false };
+    if (lv !== 0) { opt.icon = ICON; opt.badge = ICON; }
+    if (lv === 2 && avUrl) opt.image = avUrl;
+    return opt;
+  };
+  const errs = [];
+  let reg = null;
   try {
     if (navigator.serviceWorker) {
-      /* ready 可能永远不 resolve（没注册成功/被策略挡住），最多等 0.9 秒就退回构造器 */
-      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(function (r) { setTimeout(function () { r(null); }, 900); })]);
-      if (reg && typeof reg.showNotification === 'function') { await reg.showNotification(title, opt); return true; }
+      /* ready 可能永远不 resolve（没注册成功/被策略挡住），最多等 1.5 秒就退回构造器 */
+      reg = await Promise.race([navigator.serviceWorker.ready, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]);
     }
-  } catch (e) { }
-  try { new Notification(title, opt); return true; } catch (e) { return false; }
+  } catch (e) { errs.push('ready: ' + String(e && e.message || e).slice(0, 80)); }
+  /* 逐级降级：带头像图 → 只带图标 → 纯文本；每一步的真实原因都记下来，自检直接显示 */
+  if (reg && typeof reg.showNotification === 'function') {
+    const levels = [2, 1, 0];
+    for (let i = 0; i < levels.length; i++) {
+      try { await reg.showNotification(title, make(levels[i])); sendSysNotify.lastError = ''; return true; }
+      catch (e) { errs.push('sw' + levels[i] + ': ' + String(e && e.message || e).slice(0, 80)); }
+    }
+  } else {
+    errs.push('sw: ' + (navigator.serviceWorker ? (reg ? '没有 showNotification' : 'ready 超时') : '未注册'));
+  }
+  try { new Notification(title, make(0)); sendSysNotify.lastError = ''; return true; }
+  catch (e) { errs.push('构造器: ' + String(e && e.message || e).slice(0, 80)); }
+  sendSysNotify.lastError = errs.join(' | ');
+  return false;
 }
 /* 通知自检：点一下把真实原因摊出来，别让用户猜 */
 async function sysNotifySelfTest() {
@@ -12539,9 +12597,9 @@ async function sysNotifySelfTest() {
   }
   lines.push('SW: ' + (navigator.serviceWorker ? (navigator.serviceWorker.controller ? '已接管' : '未接管') : '无'));
   let sent = false, err = '';
-  try { sent = await sendSysNotify('通知测试', '看到这条就说明系统通知通了（' + APP_VER + '）', 'wx-selftest-' + Date.now()); }
+  try { sent = await sendSysNotify('通知测试', '看到这条就说明系统通知通了（' + APP_VER + '）', 'wx-selftest-' + Date.now()); err = sendSysNotify.lastError || ''; }
   catch (e) { err = String(e && e.message || e).slice(0, 60); }
-  lines.push('发送: ' + (sent ? '成功' : '失败 ' + err));
+  lines.push('发送: ' + (sent ? '成功' : '失败' + (err ? ' · ' + err : '')));
   const txt = lines.join(' · ');
   try { console.log('[通知自检]', txt); } catch (e) { }
   toast(txt, 6000);
