@@ -3611,7 +3611,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v258';
+const APP_VER = 'v259';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -5946,6 +5946,10 @@ function openPage(id) {
   pushPageStack(p);
   try { if (typeof renderMuMini === 'function') renderMuMini(); } catch (e) { }
   try { if (id === 'pageMusicPlay' && typeof muPaint === 'function') muPaint(); } catch (e) { }
+  /* 开页后把外层容器的滚动位复位：iOS 上 scrollIntoView / 键盘会把 .app、.phone 也滚掉一点，
+     整页（含顶栏）随之上下偏移，用户看到的就是「界面自己往下移」 */
+  setTimeout(function () { try { lockWinScroll(); } catch (e) { } }, 30);
+  setTimeout(function () { try { lockWinScroll(); } catch (e) { } }, 320);
 }
 const pageStack = [];
 function pushPageStack(p) { const i = pageStack.indexOf(p); if (i >= 0) pageStack.splice(i, 1); pageStack.push(p); }
@@ -5953,6 +5957,7 @@ function closeTopPage() {
   const p = pageStack.pop();
   if (p) { memSave('pg:' + p.id, scrBody(p)); p.classList.remove('show'); p.style.zIndex = ''; }
   try { if (typeof renderMuMini === 'function') renderMuMini(); } catch (e) { }
+  setTimeout(function () { try { lockWinScroll(); } catch (e) { } }, 30);
 }
 function backAllPages() { while (pageStack.length) closeTopPage(); }
 
@@ -8664,6 +8669,7 @@ function switchTab(id) {
   else renderMe();
   const nv = document.querySelector('.tabview.active');
   memRestore('tab:' + id, nv ? (nv.querySelector('.tv-body') || nv) : null);
+  setTimeout(function () { try { lockWinScroll(); } catch (e) { } }, 30);
 }
 function listTime(ts) {
   const d = new Date(ts), n = new Date();
@@ -9909,7 +9915,7 @@ function fixPostBox() {
   window.addEventListener('pageshow', function () { setTimeout(function () { try { fitApp(); } catch (e) { } }, 60); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { try { fitApp(); } catch (e) { } }, 160); });
   /* 兜底巡检：键盘收起的动画、WebView 不还原 dvh 都能被这一眼捞回来 */
-  setInterval(function () { try { fitApp(); } catch (e) { } }, 600);
+  setInterval(function () { try { fitApp(); } catch (e) { } try { lockWinScroll(); } catch (e) { } }, 600);
 })();
 window.fitApp = fitApp;
 
@@ -9923,7 +9929,7 @@ function lockWinScroll() {
     if (document.body.scrollTop) document.body.scrollTop = 0;
     /* scrollIntoView / 键盘都可能把 overflow:hidden 的容器也滚掉一点：
        .app 一被滚，整个页面（含顶栏）就整体上移，这里一并复位 */
-    ['#app', '.app', '.phone'].forEach(function (sel) {
+    ['#app', '.app', '.phone', '.views', '#views'].forEach(function (sel) {
       const el = document.querySelector(sel);
       if (el && el.scrollTop) el.scrollTop = 0;
       if (el && el.scrollLeft) el.scrollLeft = 0;
