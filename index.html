@@ -3635,7 +3635,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v263';
+const APP_VER = 'v264';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4239,7 +4239,7 @@ function renderChatAll(keepScroll) {
     if (__bc.indexOf('nb-tall') >= 0) {
       box.querySelectorAll('.bubble').forEach(function (b) {
         b.classList.remove('nb-tall');
-        if (b.getBoundingClientRect().height > 68) b.classList.add('nb-tall');
+        if (b.getBoundingClientRect().height > 46) b.classList.add('nb-tall');
       });
     }
   } catch (e) { }
