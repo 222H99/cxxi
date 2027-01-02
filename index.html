@@ -498,6 +498,30 @@ body,html{-webkit-tap-highlight-color:transparent}
 .sheet-row .r-sub{margin-left:auto;color:#b0b0b0;font-size:13px}
 .sheet-row.danger{color:#E64340}
 .sheet-row.danger .ico{color:#E64340}
+
+/* ===== 消息操作：IG 式一行图标条 ===== */
+.msg-acts-mask{position:fixed;inset:0;z-index:4000;background:transparent}
+.msg-acts{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);
+  display:flex;align-items:stretch;gap:2px;padding:7px;border-radius:22px;z-index:4001;
+  background:rgba(255,255,255,.97);box-shadow:0 14px 36px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.06);
+  backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+  max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+}
+.msg-acts::-webkit-scrollbar{display:none}
+.msg-acts button{
+  flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  min-width:58px;padding:9px 8px;border:0;background:none;border-radius:16px;
+  font-size:11px;line-height:1;letter-spacing:-.1px;color:#111;font-family:inherit;
+  -webkit-tap-highlight-color:transparent;
+}
+.msg-acts button:active{background:rgba(0,0,0,.07)}
+.msg-acts button .ico{width:22px;height:22px}
+.msg-acts button.danger{color:#E5484D}
+[data-skin="night"] .msg-acts{background:rgba(28,28,30,.97);box-shadow:0 14px 36px rgba(0,0,0,.55)}
+[data-skin="night"] .msg-acts button{color:#F2F2F2}
+[data-skin="night"] .msg-acts button:active{background:rgba(255,255,255,.12)}
+[data-skin="night"] .msg-acts button.danger{color:#FF6B6B}
 .sheet-cancel{
   margin:8px 0 0;background:#fff;width:100%;padding:15px;text-align:center;font-size:16px;color:#111;
   border-top:.5px solid var(--line-soft);padding-bottom:calc(15px + var(--safe-b));
@@ -2210,7 +2234,7 @@ body[data-locked="1"] #toast,body[data-locked="1"] #callOverlay{visibility:hidde
         <div class="empty" id="emptyHint">
           <div class="big">还没有聊天</div>
           <div>说点什么吧 · 内容只保存在这台设备的浏览器里</div>
-          <div style="margin-top:10px;font-size:11.5px;color:#b3b3b3">长按气泡可引用 / 删除 · 右上角 ⋯ 是全部设置</div>
+          <div style="margin-top:10px;font-size:11.5px;color:#b3b3b3">长按气泡可引用 / 编辑 / 删除 · 右上角 ⋯ 是全部设置</div>
         </div>
       </div>
 
@@ -3611,7 +3635,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v260';
+const APP_VER = 'v262';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -3701,7 +3725,8 @@ const ICON = {
   repeat: '<path d="M4.6 9.4A5.4 5.4 0 0110 4.6h6.4"/><path d="M13.6 2.4l2.8 2.2-2.8 2.2"/><path d="M19.4 14.6A5.4 5.4 0 0114 19.4H7.6"/><path d="M10.4 21.6l-2.8-2.2 2.8-2.2"/>',
   repeat1: '<path d="M4.6 9.4A5.4 5.4 0 0110 4.6h6.4"/><path d="M13.6 2.4l2.8 2.2-2.8 2.2"/><path d="M19.4 14.6A5.4 5.4 0 0114 19.4H7.6"/><path d="M10.4 21.6l-2.8-2.2 2.8-2.2"/><path d="M10.6 9.6l1.6-.9v5.6"/>',
   shuffle: '<path d="M3.4 6.6h2.8l8.4 9.4h4.2"/><path d="M16.8 13.4l2.4 2.6-2.4 2.6"/><path d="M3.4 17.6h2.8l2.6-3"/><path d="M12.2 9.6l2.4-3h4.2"/><path d="M16.8 4l2.4 2.6-2.4 2.6"/>',
-  order: '<path d="M4.4 7.2h8.6M4.4 12h8.6M4.4 16.8h5.6"/><path d="M15 12h5"/><path d="M17.6 9.4l2.6 2.6-2.6 2.6"/>'
+  order: '<path d="M4.4 7.2h8.6M4.4 12h8.6M4.4 16.8h5.6"/><path d="M15 12h5"/><path d="M17.6 9.4l2.6 2.6-2.6 2.6"/>',
+  pencil: '<path d="M4.7 19.3h3.4L18.8 8.6a1.9 1.9 0 0 0 0-2.7l-.7-.7a1.9 1.9 0 0 0-2.7 0L4.7 15.9v3.4z"/><path d="M14.9 6.6l2.5 2.5"/>'
 };
 const svg = (k, cls = '') => '<svg class="ico ' + cls + '" viewBox="0 0 24 24">' + (ICON[k] || '') + '</svg>';
 
@@ -3849,6 +3874,7 @@ const S = {
   replyTimers: [],
   lastReplyText: ''
 };
+let editingMsgId = null;   /* 正在编辑的消息 id（微信式：长按自己的消息 → 编辑） */
 window.__chat = { state: S, db: { all: dbAll, put: dbPut, del: dbDel, clear: dbClear, kvGet, kvSet }, assetUrl };
 
 function mergeDefaults(target, def) {
@@ -4213,7 +4239,7 @@ function emptyNode() {
   d.className = 'empty'; d.id = 'emptyHint';
   d.innerHTML = '<div class="big">还没有聊天</div>' +
     '<div>说点什么吧 · 内容只保存在这台设备的浏览器里</div>' +
-    '<div style="margin-top:10px;font-size:11.5px;color:#b3b3b3">长按气泡可引用 / 删除 · 右上角 ⋯ 是全部设置</div>';
+    '<div style="margin-top:10px;font-size:11.5px;color:#b3b3b3">长按气泡可引用 / 编辑 / 删除 · 右上角 ⋯ 是全部设置</div>';
   return d;
 }
 const HIDE_KINDS = ['card', 'file'];
@@ -4467,6 +4493,23 @@ async function touchChat(m, bumpUnread) {
 async function sendText() {
   const ta = $('#input');
   const text = ta.value.replace(/\s+$/, '');
+  /* 编辑态：这次“发送”是保存修改，不新增一条 */
+  if (editingMsgId) {
+    const id = editingMsgId;
+    clearQuote();
+    if (!text.trim()) return;
+    const em = S.messages.find(x => x.id === id);
+    ta.value = ''; autoGrow(); refreshSendState();
+    if (!em) return;
+    em.text = text;
+    await dbPut('messages', em);
+    const box = msgsEl().querySelector('.msg[data-id="' + id + '"]');
+    const t = box && box.querySelector('.bubble .txt');
+    if (t) t.textContent = text; else renderChatAll(true);
+    await touchChat(em);
+    toast('已修改');
+    return;
+  }
   if (!text.trim()) return;
   const q = S.quote;
   ta.value = ''; autoGrow(); refreshSendState();
@@ -4503,7 +4546,22 @@ async function sendImageFile(file) {
   await pushMessage({ side: 'me', kind: 'image', assetId });
 }
 
+/* 微信式：把要改的文字放回输入框，发送时替换原消息 */
+function startEdit(m) {
+  if (!m || m.side !== 'me' || m.kind !== 'text') return;
+  clearQuote();
+  editingMsgId = m.id;
+  const bar = $('#quoteBar');
+  bar.hidden = false;
+  $('#quoteName').textContent = '编辑消息';
+  $('#quoteText').textContent = String(m.text || '').slice(0, 60);
+  const ta = $('#input');
+  ta.value = m.text || '';
+  autoGrow(); refreshSendState(); ta.focus();
+  closeSheet($('#sheetActions'));
+}
 function setQuote(m) {
+  editingMsgId = null;
   const cc = currentChat();
   const name = m.side === 'me' ? '我' : (m.memberName || chatRemark(cc));
   S.quote = { side: m.side, name, text: previewText(m), id: m.id };
@@ -4515,6 +4573,7 @@ function setQuote(m) {
 }
 function clearQuote() {
   S.quote = null;
+  editingMsgId = null;
   $('#quoteBar').hidden = true;
 }
 async function deleteMessage(id) {
@@ -8612,18 +8671,52 @@ function manageGroup(gid) {
 /* 能引用的只有普通消息；红包 / 问卷 / 拍一拍 / 电话这类是系统卡片，不给引用 */
 const QUOTABLE_KINDS = { text: 1, card: 1, image: 1, sticker: 1 };
 function quotable(m) { return !!(m && QUOTABLE_KINDS[m.kind]); }
+/* 消息操作项（IG 式一行图标，标签用短词） */
+function msgActionItems(m) {
+  const items = [];
+  if (m.side === 'me' && m.kind === 'text') items.push({ label: '编辑', value: 'edit', icon: 'pencil' });
+  if (quotable(m)) items.push({ label: '引用', value: 'quote', icon: 'quote' });
+  if (m.kind === 'text' || m.kind === 'card') items.push({ label: '复制', value: 'copy', icon: 'card' });
+  if (m.text && (m.kind === 'text' || m.kind === 'card')) items.push({ label: '收藏', value: 'fav', icon: 'star' });
+  if (m.kind === 'image' || m.kind === 'sticker') items.push({ label: '保存', value: 'save', icon: 'image' });
+  items.push({ label: '删除', value: 'del', icon: 'trash', danger: true });
+  return items;
+}
+function closeMsgActionsRow() {
+  const a = document.getElementById('msgActsMask'), b = document.getElementById('msgActs');
+  if (a) a.remove();
+  if (b) b.remove();
+}
+function showMsgActionsRow(m, items) {
+  closeMsgActionsRow();
+  const mask = document.createElement('div');
+  mask.className = 'msg-acts-mask'; mask.id = 'msgActsMask';
+  mask.onclick = function () { closeMsgActionsRow(); };
+  const row = document.createElement('div');
+  row.className = 'msg-acts'; row.id = 'msgActs';
+  row.innerHTML = items.map(function (it) {
+    return '<button type="button" data-v="' + it.value + '"' + (it.danger ? ' class="danger"' : '') + '>' +
+      svg(it.icon) + '<span>' + it.label + '</span></button>';
+  }).join('');
+  document.body.appendChild(mask);
+  document.body.appendChild(row);
+  row.querySelectorAll('button').forEach(function (b) {
+    b.onclick = function (e) {
+      e.stopPropagation();
+      const v = b.getAttribute('data-v');
+      closeMsgActionsRow();
+      runMsgAction(m, v);
+    };
+  });
+}
 async function openMsgActions(id) {
   const m = S.messages.find(x => x.id === id);
   if (!m) return;
-  const items = [];
-  if (quotable(m)) items.push({ label: '引用回复', value: 'quote', icon: 'quote' });
-  if (m.kind === 'text' || m.kind === 'card') items.push({ label: '复制文字', value: 'copy', icon: 'card' });
-  if (m.text && (m.kind === 'text' || m.kind === 'card')) items.push({ label: '收藏这句', value: 'fav', icon: 'star' });
-  if (m.kind === 'image' || m.kind === 'sticker') items.push({ label: '保存图片', value: 'save', icon: 'image' });
-  items.push({ label: '删除这条消息', value: 'del', icon: 'trash', danger: true });
-  const v = await actionSheet(items);
-  if (!v) return;
+  showMsgActionsRow(m, msgActionItems(m));
+}
+async function runMsgAction(m, v) {
   if (v === 'quote') setQuote(m);
+  if (v === 'edit') startEdit(m);
   if (v === 'copy') {
     try { await navigator.clipboard.writeText(m.text || ''); toast('已复制'); } catch (e) { toast('复制失败'); }
   }
