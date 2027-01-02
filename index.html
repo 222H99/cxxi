@@ -3635,7 +3635,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v267';
+const APP_VER = 'v268';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4200,6 +4200,27 @@ function bindChatHead() {
     toast(c.headNote ? '已保存' : '已清空');
   };
 }
+/* 长消息去角：判定气泡是否 > 2 行（约 46px），批处理读写，导入美化时只重测不重建 DOM */
+function tallDeclared() {
+  try {
+    var bc = [S.settings && S.settings.bubbleCss, S.settings && S.settings.chatCss,
+              S.settings && S.settings.uiCss, S.settings && S.settings.fontCss]
+      .map(function (x) { return String(x || ''); }).join('\n');
+    return bc.indexOf('nb-tall') >= 0;
+  } catch (e) { return false; }
+}
+function applyTallMarks(root) {
+  if (!tallDeclared()) return;
+  var scope = root || document.getElementById('msgs');
+  if (!scope) return;
+  var list = scope.querySelectorAll('.bubble');
+  if (!list.length) return;
+  var i, hs = [];
+  for (i = 0; i < list.length; i++) list[i].classList.remove('nb-tall');
+  for (i = 0; i < list.length; i++) hs.push(list[i].getBoundingClientRect().height);
+  for (i = 0; i < list.length; i++) if (hs[i] > 46) list[i].classList.add('nb-tall');
+}
+window.applyTallMarks = applyTallMarks;
 function renderChatAll(keepScroll) {
   quoteJumpBind();
   try { paintChatHead(); bindChatHead(); } catch (e) { }
@@ -4234,17 +4255,7 @@ function renderChatAll(keepScroll) {
   box.appendChild(frag);
   /* 气泡高度测量：只有当前美化自己声明了 nb-tall（想在长消息上去掉尾巴/角）才测量打类，
      其他美化 / 无美化完全不受影响、也不多做一次布局 */
-  try {
-    var __bc = [S.settings && S.settings.bubbleCss, S.settings && S.settings.chatCss,
-                S.settings && S.settings.uiCss, S.settings && S.settings.fontCss]
-      .map(function (x) { return String(x || ''); }).join('\n');
-    if (__bc.indexOf('nb-tall') >= 0) {
-      box.querySelectorAll('.bubble').forEach(function (b) {
-        b.classList.remove('nb-tall');
-        if (b.getBoundingClientRect().height > 46) b.classList.add('nb-tall');
-      });
-    }
-  } catch (e) { }
+  try { applyTallMarks(box); } catch (e) { }
   if (keepScroll) box.scrollTop = prevTop; else scrollBottom();
 }
 function emptyNode() {
@@ -7726,8 +7737,8 @@ function renderBeautyPage() {
       await saveCss('已导入并生效');
     });
   };
-  bind3('bub', 'bubCssIn', 'bubbleCss', function () { renderChatAll(true); });
-  bind3('chat', 'chatCssIn', 'chatCss', function () { renderChatAll(true); });
+  bind3('bub', 'bubCssIn', 'bubbleCss', function () { try { applyTallMarks(); } catch (e) { } });
+  bind3('chat', 'chatCssIn', 'chatCss', function () { try { applyTallMarks(); } catch (e) { } });
   bind3('ui', 'uiCssIn', 'uiCss', function () { applySkin(); });
   bind3('font', 'fontCssIn', 'fontCss', function () { applyFontFace(); });
   /* v252：字体栏「清空」原来紧跟着被这行覆盖成 clearFontFile（只删字体文件），
@@ -9977,16 +9988,16 @@ function fitApp() {
   /* 反过来也要收：某些 WebView 会短时报出一个更大的 innerHeight（横屏、浮层、状态栏收起），
      一旦把它当成「满屏高度」记下就再也不还，容器比屏幕高，底部输入条就被推到看不见的地方。
      连续三次「没有键盘且明显比记录的小」才下调，避免键盘弹起时的瞬时值把它改小 */
-  if (!typing && ih > 200 && (fitApp._full || 0) - ih > 80) {
-    fitApp._small = (fitApp._small || 0) + 1;
-    if (fitApp._small >= 3) { fitApp._full = ih; fitApp._small = 0; }
-  } else if (typing || (fitApp._full || 0) - ih <= 80) {
-    fitApp._small = 0;
+  if (!typing && ih > 200 && (fitApp._full || 0) - ih > 24) {
+    if (fitApp._downH === ih) fitApp._small = (fitApp._small || 0) + 1; else { fitApp._downH = ih; fitApp._small = 0; }
+    if ((fitApp._small || 0) >= 1) { fitApp._full = ih; fitApp._small = 0; }
+  } else if (typing || (fitApp._full || 0) - ih <= 24) {
+    fitApp._small = 0; fitApp._downH = ih;
   }
   /* 一律用「见过的最大的 layout 高度」：键盘弹起时 iOS/WebView 会把 innerHeight 也一起改小，
      一旦照着它写高度，整个界面（含顶栏/状态栏那圈美化）就被压扁变形。
      键盘只当浮层，容器永远保持满屏，遮挡交给回复条自己贴键盘 */
-  const h = Math.max(ih, fitApp._full || ih, Math.round((window.visualViewport && window.visualViewport.height) || 0));
+  const h = Math.max(ih, fitApp._full || ih);
   if (ph.getAttribute('data-fit') === String(h)) return;
   ph.setAttribute('data-fit', String(h));
   ph.style.height = h + 'px';
