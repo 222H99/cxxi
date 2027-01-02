@@ -3635,7 +3635,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v266';
+const APP_VER = 'v267';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4235,7 +4235,9 @@ function renderChatAll(keepScroll) {
   /* 气泡高度测量：只有当前美化自己声明了 nb-tall（想在长消息上去掉尾巴/角）才测量打类，
      其他美化 / 无美化完全不受影响、也不多做一次布局 */
   try {
-    var __bc = String((S.settings && S.settings.bubbleCss) || '');
+    var __bc = [S.settings && S.settings.bubbleCss, S.settings && S.settings.chatCss,
+                S.settings && S.settings.uiCss, S.settings && S.settings.fontCss]
+      .map(function (x) { return String(x || ''); }).join('\n');
     if (__bc.indexOf('nb-tall') >= 0) {
       box.querySelectorAll('.bubble').forEach(function (b) {
         b.classList.remove('nb-tall');
