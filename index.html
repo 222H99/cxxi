@@ -3635,7 +3635,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && d
 /* =========================================================
    0. 小工具
    ========================================================= */
-const APP_VER = 'v264';
+const APP_VER = 'v265';
 /** 版本号：每次发版改这里，页面「我 → 检查更新」会显示它 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -4239,7 +4239,11 @@ function renderChatAll(keepScroll) {
     if (__bc.indexOf('nb-tall') >= 0) {
       box.querySelectorAll('.bubble').forEach(function (b) {
         b.classList.remove('nb-tall');
-        if (b.getBoundingClientRect().height > 46) b.classList.add('nb-tall');
+        /* 按“行数”判定（跟随设置里的字号，不写死像素）：超过 2.4 行（即 3 行起）才算大段 */
+        var st = getComputedStyle(b);
+        var lh = parseFloat(st.lineHeight) || 0;
+        var inner = b.clientHeight - (parseFloat(st.paddingTop) || 0) - (parseFloat(st.paddingBottom) || 0);
+        if (lh > 0 && inner / lh > 2.4) b.classList.add('nb-tall');
       });
     }
   } catch (e) { }
